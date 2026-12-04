@@ -363,8 +363,13 @@ namespace Melvor2Bridge
             ev.AddEventHandler(timer, Delegate.CreateDelegate(ev.EventHandlerType, handler));
         }
 
+        // Managed thread id of the Godot main thread, learned the first time a marshalled job runs.
+        private static int _mainThreadId;
+        private static bool _loggedMainFindFail;
+
         private static void Drain()
         {
+            _mainThreadId = Environment.CurrentManagedThreadId;
             while (true)
             {
                 Action job;
@@ -398,7 +403,28 @@ namespace Melvor2Bridge
                 }
             }
 
-            object game = FindGame();
+            // FindGame() reflects over Godot Nodes (it even reads Node.Multiplayer), which Godot only allows
+            // on the main thread. Calling it from the HTTP / plan-scheduler worker threads spams
+            // "Multiplayer can only be manipulated from the main thread" and has been seen to end in an
+            // access violation inside Melvor2.exe, so run it on the main thread instead.
+            object game;
+            if (Environment.CurrentManagedThreadId == _mainThreadId)
+            {
+                game = FindGame();
+            }
+            else
+            {
+                try { game = RunOnMain(() => FindGame()); }
+                catch (Exception e)
+                {
+                    if (!_loggedMainFindFail)
+                    {
+                        _loggedMainFindFail = true;
+                        Log("GetGame: main-thread lookup failed: " + e.GetType().Name + ": " + e.Message);
+                    }
+                    return null;
+                }
+            }
             if (game != null)
             {
                 _gameRef = new WeakReference(game);
