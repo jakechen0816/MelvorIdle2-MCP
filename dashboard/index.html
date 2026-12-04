@@ -894,6 +894,13 @@ function fmtDur(sec) {
 }
 
 let lastBank = {};
+let lastBankAt = 0;
+const BANK_MIN_MS = 3000;
+function planNeedsBank(p) {
+  const steps = p && p.plan && p.plan.steps;
+  if (!steps || !['running', 'paused', 'pending_start'].includes(p.status)) return false;
+  return steps.some(st => st.until && ((st.until.item_qty && st.until.item_qty.gte != null) || (st.until.item_gained && st.until.item_gained.amount)));
+}
 function bankQty(id) { return lastBank[id] != null ? lastBank[id] : null; }
 function gainBaseKey(plan, idx, item) { return `m2_gain_${plan && plan.created_at_utc}_${idx}_${item}`; }
 // 返回该步骤的进度行（item_qty: 当前/目标；item_gained: 已增加/目标）。无数据时返回 ''。
@@ -1300,7 +1307,14 @@ async function refreshAll() {
     lastState = state;
     try { lastHealth = await fetchJson('/health'); } catch { lastHealth = null; }
     if (liveConnected) {
-      try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; } catch { /* 无仓库数据时不显示进度 */ }
+      // 读仓库是桥接里开销最大的请求（要切到游戏主线程）：只在计划里有数量类步骤时才请求，且最多每 3 秒一次，
+      // 其余接口仍按所选间隔（1/2/5 秒）刷新。
+      if (planNeedsBank(plan)) {
+        if (Date.now() - lastBankAt >= BANK_MIN_MS) {
+          lastBankAt = Date.now();
+          try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; } catch { /* 无仓库数据时不显示进度 */ }
+        }
+      } else { lastBank = {}; }
     } else { lastBank = {}; }
   } catch (e) {
     liveConnected = false;
