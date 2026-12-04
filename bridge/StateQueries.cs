@@ -814,6 +814,30 @@ namespace Melvor2Bridge
                         ["total_tasks"] = totalTasks
                     };
                     if (taskList != null) entry["tasks"] = taskList;
+                    if (sname == "Hunting")
+                    {
+                        var animals = new List<Dictionary<string, object>>();
+                        try
+                        {
+                            var hj = Bridge.Prop(Bridge.FindComponent(game, "MelvorBase:Hunting", "Action"), "Journal");
+                            if (Bridge.Prop(hj, "AnimalEntries") is IDictionary ents)
+                                foreach (DictionaryEntry de in ents)
+                                {
+                                    var ex = Bridge.Prop(de.Value, "Experience");
+                                    animals.Add(new Dictionary<string, object>
+                                    {
+                                        ["id"] = Bridge.Prop(de.Key, "Id")?.ToString(),
+                                        ["level"] = Bridge.Prop(ex, "Level"),
+                                        ["level_cap"] = Bridge.Prop(ex, "LevelCap"),
+                                        ["xp"] = Bridge.Prop(ex, "Xp"),
+                                        ["xp_to_next_level"] = Bridge.Prop(ex, "XpToNextLevel"),
+                                        ["times_trapped"] = Bridge.Prop(de.Value, "TimesTrapped")
+                                    });
+                                }
+                        }
+                        catch { }
+                        entry["animals"] = animals;
+                    }
                     skillsOut[sname] = entry;
                 }
             }
