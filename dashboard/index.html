@@ -1324,6 +1324,7 @@ function renderPlan() {
     if (cls === 'done' || cls === 'failed') cntDone++;
     else cntUp++;
 
+    if (cls === 'running') return; // 正在执行的步骤已在上方卡片显示，列表里不重复
     if (currentFilter === 'upcoming' && cls === 'done') return;
     if (currentFilter === 'done' && cls !== 'done' && cls !== 'failed') return;
 
