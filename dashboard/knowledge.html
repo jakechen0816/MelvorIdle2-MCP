@@ -47,6 +47,7 @@
   tr.hide { display:none; }
   mark { background:var(--hit); color:inherit; padding:0 1px; border-radius:2px; }
   .sres h2 { font-size:16px; margin:20px 0 6px; }
+  img.ico { width:24px; height:24px; object-fit:contain; vertical-align:middle; margin-right:5px; image-rendering:auto; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
   @media (max-width:800px) { nav { display:none; } main { padding:14px; } input[type=text]{ width:150px; } }
 </style>
@@ -88,6 +89,7 @@ const api = {
     if (KBD) return Object.prototype.hasOwnProperty.call(KBD.texts, id) ? KBD.texts[id] : null;
     const r = await fetch('/kb/doc?name=' + encodeURIComponent(id)); return r.ok ? await r.text() : null;
   },
+  async icons() { return KBD ? (KBD.icons || {}) : await (await fetch('/kb/iconmap')).json().catch(() => ({})); },
   async zh() { return KBD ? KBD.zh : await (await fetch('/kb/zh')).json(); },
   async search(q, kind) {
     if (!KBD) return await (await fetch('/kb/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : ''))).json();
@@ -101,7 +103,8 @@ const api = {
   }
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let DOCS = [], CUR = null, RAWDOC = '', ZH = {};
+let DOCS = [], CUR = null, RAWDOC = '', ZH = {}, ICONS = {};
+const ICON_BASE = window.KB_DATA ? 'icons/' : '/kb/icons/';
 
 // ---- 极简 Markdown 渲染（标题 / 引用 / 列表 / 表格 / 代码 / 粗体 / 行内代码 / 分隔线）----
 function inline(t) {
@@ -187,6 +190,7 @@ async function openDoc(id, push = true) {
   RAWDOC = txt;
   $('doc').innerHTML = renderMd(RAWDOC);
   applyZh();
+  applyIcons();
   $('bar').style.display = 'flex'; $('fq').value = ''; $('fcnt').textContent = '';
   if (push) history.replaceState(null, '', '#' + id);
   window.scrollTo(0, 0);
@@ -220,6 +224,21 @@ function applyZh() {
       const out = t.split(/(,\s*)/).map(tok => (/^,\s*$/.test(tok) ? tok : zhToken(tok))).join('');
       if (out !== t) { const sp = document.createElement('span'); sp.dataset.zh = t; sp.textContent = out; n.replaceWith(sp); }
     });
+  });
+}
+// ---- 图标：游戏内图标（从 Melvor2.exe 提取，放在 knowledge/icons） ----
+function iconImg(shortId) {
+  const f = ICONS[shortId]; if (!f) return '';
+  return '<img class="ico" loading="lazy" src="' + ICON_BASE + encodeURIComponent(f) + '" alt="" onerror="this.remove()">';
+}
+function applyIcons() {
+  if (!Object.keys(ICONS).length) return;
+  document.querySelectorAll('#doc td code, #doc li code').forEach(c => {
+    if (c.dataset.ic || c.closest('pre')) return;
+    const id = c.textContent.trim();
+    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) return;
+    const h = iconImg(id.split(':').pop());
+    if (h) { c.dataset.ic = '1'; c.insertAdjacentHTML('beforebegin', h); }
   });
 }
 function filterDoc() {
@@ -273,11 +292,17 @@ async function globalSearch(ev) {
     return '<h2>' + esc(SEC_ZH[k] || k) + '（' + rows.length + '）</h2><div class="twrap"><table><thead><tr>' + cols.map(c => '<th>' + esc(COL_ZH[c] || c) + '</th>').join('') +
       '</tr></thead><tbody>' + rows.map(o => '<tr>' + cols.map(c => '<td>' + cell(o[c]) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
   }).join('') + '</div>';
+  applyIcons();
+  document.querySelectorAll('#doc .sres td:first-child').forEach(td => {
+    if (td.dataset.ic) return; const id = td.textContent.trim();
+    if (/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) { const h = iconImg(id.split(':').pop()); if (h) { td.dataset.ic = '1'; td.insertAdjacentHTML('afterbegin', h); } }
+  });
   window.scrollTo(0, 0);
   return false;
 }
 
 (async () => {
+  try { ICONS = await api.icons(); } catch (e) { ICONS = {}; }
   try { ZH = await api.zh(); } catch (e) { ZH = {}; }
   try { await loadList(); } catch (e) { $('doc').innerHTML = '<div class="empty">无法载入文档列表：' + esc(e.message) + '（请通过 http://127.0.0.1:17818/kb 打开）</div>'; return; }
   const h = decodeURIComponent((location.hash || '').slice(1));

@@ -1,0 +1,98 @@
+"""Extract game icons (items, enemies, skills, animals ...) from the Godot PCK inside Melvor2.exe.
+
+Godot stores 2D textures as .ctex files whose payload is an embedded lossless WebP, so no image
+library is needed: we just cut the RIFF/WEBP block out. Output:
+  knowledge/icons/<Name>.webp
+  knowledge/data/icon_map.json   {"<ShortId>": "<Name>.webp", ...}  (Id of every game object that has an icon)
+
+Run:  python extract_icons.py [path/to/Melvor2.exe]
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import extract_offline as eo
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_EXE = Path(r"H:/Games/Steam/steamapps/common/Melvor Idle 2/Melvor2.exe")
+
+
+def webp_from_ctex(blob: bytes) -> bytes | None:
+    if blob[:4] != b"GST2":
+        return None
+    i = blob.find(b"RIFF", 32)
+    if i < 0 or blob[i + 8:i + 12] != b"WEBP":
+        return None
+    size = int.from_bytes(blob[i + 4:i + 8], "little") + 8
+    return blob[i:i + size]
+
+
+def main() -> int:
+    exe = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_EXE
+    data = json.loads((HERE / "data" / "MelvorBase.json").read_text(encoding="utf-8"))
+    # Id -> asset path, for every object that carries an Assets/ icon
+    wanted: dict[str, str] = {}
+    prio = ["Item"]
+    types = prio + [t for t in data["Objects"] if t not in prio]
+    for t in types:
+        for obj in data["Objects"][t]:
+            if not isinstance(obj, dict) or "Id" not in obj:
+                continue
+            for key in ("Icon", "Media", "Image", "Sprite"):
+                v = obj.get(key)
+                if isinstance(v, str) and v.startswith("res://Assets/") and v.lower().endswith(".png"):
+                    wanted.setdefault(obj["Id"], v)
+                    break
+    print(f"{len(wanted)} objects with icons")
+
+    out_dir = HERE / "icons"
+    out_dir.mkdir(exist_ok=True)
+    mapping: dict[str, str] = {}
+    saved: dict[str, str] = {}
+    with exe.open("rb") as f:
+        off, _ = eo.find_pck_section(f)
+        _, entries = eo.read_pck_index(f, off)
+        idx = {p: (o, sz) for p, o, sz, _ in entries}
+
+        def read(p: str) -> bytes | None:
+            if p not in idx:
+                return None
+            o, sz = idx[p]
+            f.seek(o)
+            return f.read(sz)
+
+        for oid, res in wanted.items():
+            asset = res[len("res://"):]
+            if asset in saved:
+                mapping[oid] = saved[asset]
+                continue
+            imp = read(asset + ".import")
+            if not imp:
+                continue
+            m = re.search(r'path="res://([^"]+\.ctex)"', imp.decode("utf-8", "replace"))
+            if not m:
+                continue
+            ctex = read(m.group(1))
+            webp = webp_from_ctex(ctex) if ctex else None
+            if not webp:
+                continue
+            name = Path(asset).stem + ".webp"
+            # keep names unique if two different folders share a stem
+            if name in saved.values() and not any(saved.get(a) == name and a == asset for a in saved):
+                name = asset.replace("Assets/", "").replace("/", "_").rsplit(".", 1)[0] + ".webp"
+            (out_dir / name).write_bytes(webp)
+            saved[asset] = name
+            mapping[oid] = name
+
+    (HERE / "data" / "icon_map.json").write_text(json.dumps(mapping, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    total = sum(p.stat().st_size for p in out_dir.glob("*.webp"))
+    print(f"{len(saved)} icon files, {total / 1e6:.1f} MB, {len(mapping)} ids mapped")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

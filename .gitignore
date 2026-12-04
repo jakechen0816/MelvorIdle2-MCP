@@ -29,3 +29,5 @@ Thumbs.db
 .vscode/
 .idea/
 knowledge/knowledge_offline.html
+knowledge/icons/
+knowledge/data/icon_map.json

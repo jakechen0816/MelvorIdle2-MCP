@@ -174,6 +174,14 @@ def _kb_zh() -> dict:
     return {}
 
 
+def _kb_icon_map() -> dict:
+    p = KNOWLEDGE_DIR / "data" / "icon_map.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _kb_read(doc_id: str) -> str | None:
     ok = {d["id"] for d in _kb_docs()}
     if doc_id not in ok:
@@ -205,6 +213,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
             qs = parse_qs(urlparse(self.path).query)
             if path == "/kb/list":
                 self._send_json({"docs": _kb_docs()})
+            elif path == "/kb/iconmap":
+                self._send_json(_kb_icon_map())
+            elif path.startswith("/kb/icons/"):
+                name = path[len("/kb/icons/"):]
+                f = KNOWLEDGE_DIR / "icons" / name
+                if "/" in name or "\\" in name or ".." in name or not f.is_file():
+                    self._send_json({"error": "no such icon"}, code=404)
+                else:
+                    data = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/webp")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=86400")
+                    self.end_headers()
+                    self.wfile.write(data)
             elif path == "/kb/zh":
                 self._send_json(_kb_zh())
             elif path == "/kb/doc":
