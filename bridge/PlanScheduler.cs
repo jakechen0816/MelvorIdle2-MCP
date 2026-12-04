@@ -865,6 +865,12 @@ namespace Melvor2Bridge
                 checks.Add(($"skill_level({u.SkillLevel.Skill})>={u.SkillLevel.Gte}", lvl >= u.SkillLevel.Gte));
             }
 
+            if (u.AnimalLevel != null && !string.IsNullOrWhiteSpace(u.AnimalLevel.Animal) && u.AnimalLevel.Gte > 0)
+            {
+                int alvl = Bridge.GetHuntingAnimalLevel(game, u.AnimalLevel.Animal);
+                checks.Add(($"animal_level({u.AnimalLevel.Animal})>={u.AnimalLevel.Gte}", alvl >= u.AnimalLevel.Gte));
+            }
+
             if (u.QuestStepDone != null && !string.IsNullOrWhiteSpace(u.QuestStepDone.Quest))
             {
                 bool qMet = CheckQuestDone(game, u.QuestStepDone.Quest, u.QuestStepDone.Step);
@@ -1367,6 +1373,7 @@ namespace Melvor2Bridge
         [JsonPropertyName("item_qty")] public ItemQtyCondition ItemQty { get; set; }
         [JsonPropertyName("item_gained")] public ItemGainedCondition ItemGained { get; set; }
         [JsonPropertyName("skill_level")] public SkillLevelCondition SkillLevel { get; set; }
+        [JsonPropertyName("animal_level")] public AnimalLevelCondition AnimalLevel { get; set; }
         [JsonPropertyName("quest_step_done")] public QuestStepCondition QuestStepDone { get; set; }
         [JsonPropertyName("until_exhausted")] public bool UntilExhausted { get; set; }
 
@@ -1379,6 +1386,7 @@ namespace Melvor2Bridge
             || ItemQty != null
             || ItemGained != null
             || SkillLevel != null
+            || AnimalLevel != null
             || QuestStepDone != null
             || UntilExhausted;
     }
@@ -1394,6 +1402,12 @@ namespace Melvor2Bridge
     {
         [JsonPropertyName("item")] public string Item { get; set; }
         [JsonPropertyName("amount")] public int Amount { get; set; }
+    }
+
+    internal sealed class AnimalLevelCondition
+    {
+        [JsonPropertyName("animal")] public string Animal { get; set; }
+        [JsonPropertyName("gte")] public int Gte { get; set; }
     }
 
     internal sealed class SkillLevelCondition

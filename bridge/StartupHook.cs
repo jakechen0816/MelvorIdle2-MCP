@@ -810,6 +810,27 @@ namespace Melvor2Bridge
             return 0;
         }
 
+        // Hunting animal (e.g. Wild Cow) own mastery level: Hunting.Action.Journal.AnimalEntries[animal].Experience.Level
+        internal static int GetHuntingAnimalLevel(object game, string animalId)
+        {
+            try
+            {
+                var action = FindComponent(game, "MelvorBase:Hunting", "Action");
+                var journal = Prop(action, "Journal");
+                var entries = Prop(journal, "AnimalEntries") as IDictionary;
+                if (entries == null) return 0;
+                string needle = animalId.Split(':')[^1];
+                foreach (DictionaryEntry de in entries)
+                {
+                    var id = Prop(de.Key, "Id")?.ToString() ?? "";
+                    if (!string.Equals(id.Split(':')[^1], needle, StringComparison.OrdinalIgnoreCase)) continue;
+                    return Convert.ToInt32(Prop(Prop(de.Value, "Experience"), "Level") ?? 0);
+                }
+            }
+            catch { }
+            return 0;
+        }
+
         internal static int GetSkillLevel(object game, string skillNameOrId)
         {
             var exp = FindComponent(game, skillNameOrId, "Experience");
