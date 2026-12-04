@@ -348,6 +348,7 @@ namespace Melvor2Bridge
                     {
                         _state.Status = "completed";
                         _state.StatusReason = "all_steps_finished";
+                        StopGameActionIfConfiguredLocked();
                     }
                     PersistStateLocked();
                 }
@@ -355,16 +356,37 @@ namespace Melvor2Bridge
             return HandleStatus();
         }
 
+        /// <summary>
+        /// When the plan was submitted with stop_on_complete, stop the in-game action whenever the
+        /// plan ends (completed via skip / instant op, or aborted by a failed step). Caller holds LockObj.
+        /// </summary>
+        private static void StopGameActionIfConfiguredLocked()
+        {
+            if (_state.Plan == null || !_state.Plan.StopOnComplete) return;
+            try
+            {
+                using var empty = JsonDocument.Parse("{}");
+                GameOperations.ExecuteOp("stop_action", empty.RootElement);
+            }
+            catch (Exception e) { Bridge.Log("stop_on_complete stop_action failed: " + e.Message); }
+        }
+
         public static string HandleCancel(string body)
         {
-            bool stopGameAction = false;
+            // Default: a plan configured with stop_on_complete also stops the game action when
+            // cancelled; an explicit "stop_action": true/false in the request overrides that.
+            bool stopGameAction;
+            lock (LockObj) { stopGameAction = _state.Plan != null && _state.Plan.StopOnComplete; }
             try
             {
                 if (!string.IsNullOrWhiteSpace(body))
                 {
                     using var doc = JsonDocument.Parse(body);
-                    if (doc.RootElement.TryGetProperty("stop_action", out var sa) && sa.ValueKind == JsonValueKind.True)
-                        stopGameAction = true;
+                    if (doc.RootElement.TryGetProperty("stop_action", out var sa))
+                    {
+                        if (sa.ValueKind == JsonValueKind.True) stopGameAction = true;
+                        else if (sa.ValueKind == JsonValueKind.False) stopGameAction = false;
+                    }
                 }
             }
             catch { }
@@ -604,6 +626,7 @@ namespace Melvor2Bridge
                         Bridge.Log($"Step [{_state.CurrentIndex}] failed ({err}), aborting plan");
                         _state.Status = "failed";
                         _state.StatusReason = $"step {_state.CurrentIndex} failed: {err ?? "ok=false"}";
+                        StopGameActionIfConfiguredLocked();
                     }
                     PersistStateLocked();
                     return;
@@ -619,6 +642,7 @@ namespace Melvor2Bridge
                     {
                         _state.Status = "completed";
                         _state.StatusReason = "all_steps_finished";
+                        StopGameActionIfConfiguredLocked();
                     }
                     PersistStateLocked();
                     return;
