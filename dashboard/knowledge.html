@@ -73,8 +73,16 @@
     .twrap { -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; margin-left:-4px; margin-right:-4px; }
     table { font-size:12.5px; }
     th, td { padding:6px 8px; }
-    td:first-child, th:first-child { position:sticky; left:0; background:var(--panel); z-index:1; box-shadow:1px 0 0 var(--line); min-width:150px; max-width:52vw; }
-    th:first-child { background:var(--soft); z-index:2; }
+    .twrap { overflow:visible; border:0; background:none; margin-left:0; margin-right:0; }
+    table, thead, tbody, tr, th, td { display:block; }
+    thead { display:none; }
+    tr { margin:0 0 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:hidden; }
+    td { display:flex; gap:10px; border-bottom:1px solid var(--line); padding:4px 10px; min-width:0; overflow-wrap:anywhere; }
+    td:last-child { border-bottom:0; }
+    td::before { content:attr(data-label); flex:0 0 4.8em; color:var(--muted); font-size:12px; padding-top:1px; }
+    td:first-child { background:var(--soft); font-weight:600; display:block; }
+    td:first-child::before { display:none; }
+    td:empty { display:none; }
     .doc code { overflow-wrap:break-word; font-size:12px; }
     .doc pre code { word-break:normal; }
     .doc blockquote { padding:6px 10px; }
@@ -357,6 +365,20 @@ async function globalSearch(ev) {
   await openDoc(DOCS.some(d => d.id === h) ? h : (DOCS[0] && DOCS[0].id), false);
   const qp = new URLSearchParams(location.search);
   if (qp.get('q')) { $('gq').value = qp.get('q'); $('gk').value = qp.get('kind') || ''; await globalSearch({ preventDefault() {} }); }
+})();
+
+// mobile card tables: copy header text onto each cell as data-label
+(function(){
+  function label(root){
+    root.querySelectorAll('table').forEach(t=>{
+      if(t.dataset.lb) return; t.dataset.lb='1';
+      const hs=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());
+      t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.setAttribute('data-label',hs[i]||'')));
+    });
+  }
+  const m=document.querySelector('main')||document.body;
+  new MutationObserver(()=>label(m)).observe(m,{childList:true,subtree:true});
+  label(m);
 })();
 </script>
 </body>
