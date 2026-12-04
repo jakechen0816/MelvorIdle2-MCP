@@ -1287,7 +1287,7 @@ function renderPlan() {
     const prog = pState.current_step_progress || {};
     activeBox.style.display = 'block';
     document.getElementById('curKicker').textContent = status === 'paused' ? '已暂停于步骤' : '正在执行';
-    document.getElementById('curIndexTag').textContent = `步骤 ${String(curIdx).padStart(2, '0')} / ${String(steps.length - 1).padStart(2, '0')}`;
+    document.getElementById('curIndexTag').textContent = `步骤 ${String(curIdx + 1).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`;
     document.getElementById('curLabel').textContent = s.label || trOp(s.op);
     const pStr = fmtParams(s.op, s.params);
     const uStr = fmtUntil(s.until, s.until_mode).join(' · ');
@@ -1333,7 +1333,7 @@ function renderPlan() {
 
     rows.push(`
       <div class="t-row ${cls}">
-        <div class="t-idx">${String(i).padStart(2, '0')}</div>
+        <div class="t-idx">${String(i + 1).padStart(2, '0')}</div>
         <div>
           <div class="t-label">${esc(s.label || trOp(s.op))}</div>
           <div class="t-detail">
