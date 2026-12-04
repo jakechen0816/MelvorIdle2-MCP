@@ -629,11 +629,20 @@ def get_plan_status() -> str:
 @mcp.tool()
 def control_plan(action: str, stop_action: bool = False) -> str:
     """Control the autonomous Action Plan scheduler.
-    action: 'pause', 'resume', 'skip' (advance to next step), or 'cancel'.
+    action: 'pause', 'resume', 'skip' (advance to next step), 'cancel', or
+    'clear' (forget a finished/cancelled plan and delete its plan file).
     stop_action: if True with action='cancel', also stops the active in-game action."""
     act = action.strip().lower()
-    if act not in ("pause", "resume", "skip", "cancel"):
-        return json.dumps({"ok": False, "error": "action must be one of: pause, resume, skip, cancel"})
+    if act not in ("pause", "resume", "skip", "cancel", "clear"):
+        return json.dumps({"ok": False, "error": "action must be one of: pause, resume, skip, cancel, clear"})
+    if act == "clear" and not _bridge_available():
+        # Game closed: remove the persisted plan file directly (unless it is still pending).
+        p = _plan_file_path()
+        cur = _read_persisted_plan() or {}
+        if cur.get("status") == "pending_start":
+            return json.dumps({"ok": False, "error": "plan is pending_start; it would auto-run. Start the game and cancel it, or delete the file manually."})
+        p.unlink(missing_ok=True)
+        return json.dumps({"ok": True, "status": "idle", "note": "plan file removed (game not running)"})
     if not _bridge_available():
         return json.dumps({"ok": False, "error": "Bridge not reachable (game not running)."})
     if act == "cancel":

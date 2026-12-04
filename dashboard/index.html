@@ -725,6 +725,7 @@
             跳过
           </button>
           <button id="btnCancel" class="btn-danger" onclick="cancelPlan()">取消计划</button>
+          <button id="btnClear" onclick="clearPlan()">清除记录</button>
         </div>
       </div>
 
@@ -935,6 +936,11 @@ async function planCmd(act, body) {
   } catch (e) {
     alert('指令发送失败（游戏可能未运行）：' + e.message);
   }
+}
+
+function clearPlan() {
+  if (!confirm('清除已结束的计划记录吗？（会删除 melvor2_plan.json）')) return;
+  planCmd('clear');
 }
 
 function cancelPlan() {
@@ -1150,6 +1156,7 @@ function renderPlan() {
   document.getElementById('btnPause').disabled = !liveConnected || status !== 'running';
   document.getElementById('btnResume').disabled = !liveConnected || (status !== 'paused' && status !== 'pending_start');
   document.getElementById('btnSkip').disabled = !liveConnected || curIdx >= steps.length || status === 'completed' || status === 'cancelled';
+  document.getElementById('btnClear').disabled = !liveConnected || status === 'idle' || status === 'running' || status === 'paused' || status === 'pending_start';
   document.getElementById('btnCancel').disabled = !liveConnected || status === 'completed' || status === 'cancelled' || status === 'idle';
 
   // Active step spotlight

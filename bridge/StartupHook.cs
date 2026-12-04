@@ -205,6 +205,9 @@ namespace Melvor2Bridge
                     case "/plan/cancel":
                         json = Safe(() => PlanScheduler.HandleCancel(body));
                         break;
+                    case "/plan/clear":
+                        json = Safe(() => PlanScheduler.HandleClear());
+                        break;
 
                     default:
                         json = Serialize(new Dictionary<string, object>

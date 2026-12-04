@@ -389,6 +389,32 @@ namespace Melvor2Bridge
             return HandleStatus();
         }
 
+        /// <summary>
+        /// Forget a finished plan (completed / cancelled / incompatible / error) and delete
+        /// melvor2_plan.json. Active plans (running / paused / pending_start) are refused:
+        /// cancel them first.
+        /// </summary>
+        public static string HandleClear()
+        {
+            lock (LockObj)
+            {
+                var st = _state.Status;
+                if (st == "running" || st == "paused" || st == "pending_start")
+                    return JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["ok"] = false,
+                        ["error"] = "plan is active (" + st + "); cancel it first"
+                    });
+                _state = new PlanState();
+                ResetStepRuntime();
+                try { if (File.Exists(PlanFilePath)) File.Delete(PlanFilePath); }
+                catch (Exception e) { Bridge.Log("HandleClear: could not delete plan file: " + e.Message); }
+                _lastSeenPlanFileMtimeUtc = DateTime.MinValue;
+                Bridge.Log("Plan cleared by user");
+            }
+            return HandleStatus();
+        }
+
         public static void ShutdownOnIncompatibility(string reason)
         {
             lock (LockObj)
