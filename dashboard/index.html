@@ -894,8 +894,6 @@ function fmtDur(sec) {
 }
 
 let lastBank = {};
-let lastBankAt = 0;
-const BANK_MIN_MS = 3000;
 function planNeedsBank(p) {
   const steps = p && p.plan && p.plan.steps;
   if (!steps || !['running', 'paused', 'pending_start'].includes(p.status)) return false;
@@ -1307,13 +1305,10 @@ async function refreshAll() {
     lastState = state;
     try { lastHealth = await fetchJson('/health'); } catch { lastHealth = null; }
     if (liveConnected) {
-      // 读仓库是桥接里开销最大的请求（要切到游戏主线程）：只在计划里有数量类步骤时才请求，且最多每 3 秒一次，
-      // 其余接口仍按所选间隔（1/2/5 秒）刷新。
+      // 读仓库要切到游戏主线程，开销最大：只在计划里有数量类步骤时才请求，其余时候不请求；
+      // 请求频率与所选轮询间隔（1/2/5 秒）一致。
       if (planNeedsBank(plan)) {
-        if (Date.now() - lastBankAt >= BANK_MIN_MS) {
-          lastBankAt = Date.now();
-          try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; } catch { /* 无仓库数据时不显示进度 */ }
-        }
+        try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; } catch { /* 无仓库数据时不显示进度 */ }
       } else { lastBank = {}; }
     } else { lastBank = {}; }
   } catch (e) {
