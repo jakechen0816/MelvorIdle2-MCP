@@ -189,40 +189,53 @@ async function openDoc(id, push = true) {
   if (txt == null) { $('doc').innerHTML = '<div class="empty">文档不存在</div>'; return; }
   RAWDOC = txt;
   $('doc').innerHTML = renderMd(RAWDOC);
-  applyZh();
   applyIcons();
+  applyZh();
   $('bar').style.display = 'flex'; $('fq').value = ''; $('fcnt').textContent = '';
   if (push) history.replaceState(null, '', '#' + id);
   window.scrollTo(0, 0);
 }
 // ---- 中文名：把英文名称 / ID 后面补上（中文） ----
 const zhOf = k => { const v = ZH[k] || ZH[k.replace(/\s+/g, '')]; return v && v !== k ? v : null; };
-function zhToken(tok) {
+const NAME_COLS = ['名称', 'Name', '英文名', '名字'];
+function nameIcon(name) { return iconImg('~' + name); }
+// 把 "9× Raw Chicken (20%)" 这类词条渲染成：9× [图标] Raw Chicken（生鸡肉） (20%)
+function tokenHtml(tok, zhOn, withIcon) {
   const m = tok.match(/^(\s*\d+[×x]\s*)?(.+?)(\s*\([\d.]+%\))?\s*$/);
-  if (!m) return tok;
-  const z = zhOf(m[2].trim());
-  return z ? tok.replace(m[2], m[2] + '（' + z + '）') : tok;
+  if (!m) return null;
+  const name = m[2].trim();
+  const z = zhOn ? zhOf(name) : null;
+  const ic = withIcon ? nameIcon(name) : '';
+  if (!z && !ic) return null;
+  return esc(m[1] || '') + ic + esc(name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '') + esc(m[3] || '');
 }
 function applyZh() {
   const root = $('doc');
-  root.querySelectorAll('[data-zh]').forEach(n => { n.replaceWith(document.createTextNode(n.dataset.zh)); });
+  root.querySelectorAll('[data-orig]').forEach(n => { n.replaceWith(document.createTextNode(n.dataset.orig)); });
   root.querySelectorAll('span.zh').forEach(n => n.remove());
-  if (!$('zhOn').checked || !Object.keys(ZH).length) return;
+  const zhOn = $('zhOn').checked && Object.keys(ZH).length > 0;
   // 1) 行内代码里的 ID：MelvorBase:WildCow -> 追加中文
-  root.querySelectorAll('code').forEach(c => {
+  if (zhOn) root.querySelectorAll('code').forEach(c => {
     if (c.closest('pre')) return;
     const id = c.textContent.trim();
     if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) return;
     const z = zhOf(id.split(':').pop());
     if (z) c.insertAdjacentHTML('afterend', '<span class="zh">（' + esc(z) + '）</span>');
   });
-  // 2) 表格单元格里的英文名称（支持 "9× Raw Chicken, 15× Feathers" 这种逗号列表）
+  // 2) 表格 / 列表里的英文名称（材料、产物等，支持逗号列表）：补图标和中文
   root.querySelectorAll('td, li').forEach(el => {
-    el.childNodes.forEach(n => {
+    const withIcon = true;
+    Array.from(el.childNodes).forEach(n => {
       if (n.nodeType !== 3) return;
       const t = n.nodeValue; if (!/[A-Za-z]/.test(t)) return;
-      const out = t.split(/(,\s*)/).map(tok => (/^,\s*$/.test(tok) ? tok : zhToken(tok))).join('');
-      if (out !== t) { const sp = document.createElement('span'); sp.dataset.zh = t; sp.textContent = out; n.replaceWith(sp); }
+      let changed = false;
+      const out = t.split(/(,\s*)/).map(tok => {
+        if (/^,\s*$/.test(tok)) return esc(tok);
+        const h = tokenHtml(tok, zhOn, withIcon);
+        if (h == null) return esc(tok);
+        changed = true; return h;
+      }).join('');
+      if (changed) { const sp = document.createElement('span'); sp.dataset.orig = t; sp.innerHTML = out; n.replaceWith(sp); }
     });
   });
 }

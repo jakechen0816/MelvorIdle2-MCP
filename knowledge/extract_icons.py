@@ -44,7 +44,7 @@ def main() -> int:
                 continue
             for key in ("Icon", "Media", "Image", "Sprite"):
                 v = obj.get(key)
-                if isinstance(v, str) and v.startswith("res://Assets/") and v.lower().endswith(".png"):
+                if isinstance(v, str) and v.startswith("res://Assets/") and v.lower().endswith(".png") and "missing_artwork" not in v:
                     wanted.setdefault(obj["Id"], v)
                     break
     print(f"{len(wanted)} objects with icons")
@@ -88,6 +88,13 @@ def main() -> int:
             saved[asset] = name
             mapping[oid] = name
 
+    # Item English names -> icon (the docs list ingredients / products by name, not by id). Items only.
+    ip = HERE / "data" / "items_index.json"
+    if ip.is_file():
+        for it in json.loads(ip.read_text(encoding="utf-8")):
+            short = it["id"].split(":")[-1]
+            if short in mapping and it.get("name"):
+                mapping.setdefault("~" + it["name"], mapping[short])
     (HERE / "data" / "icon_map.json").write_text(json.dumps(mapping, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total = sum(p.stat().st_size for p in out_dir.glob("*.webp"))
     print(f"{len(saved)} icon files, {total / 1e6:.1f} MB, {len(mapping)} ids mapped")
