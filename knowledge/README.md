@@ -1,6 +1,6 @@
 # Melvor Idle 2 知识库（全离线自动提取）
 
-> 数据来源：`Melvor2.exe` 内嵌 PCK 中的 `Data/Packages/MelvorBase.json` + `Locale/zh_CN.po`（Godot 4.7.2，提取时间 `2026-12-02T14:22:11.788303+00:00`）。
+> 数据来源：`Melvor2.exe` 内嵌 PCK 中的 `Data/Packages/MelvorBase.json` + `Locale/zh_CN.po`（Godot 4.7.2，提取时间 `2026-12-04T15:24:15.849853+00:00`）。
 > **无需启动游戏**：游戏 EA 版本更新后，只需运行：
 > ```bash
 > cd Tools/melvor2-mcp/knowledge && python extract_offline.py && python generate.py
