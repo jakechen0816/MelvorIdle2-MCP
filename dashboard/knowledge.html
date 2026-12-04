@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Melvor Idle 2 - 知识库</title>
+<style>
+  :root { --bg:#f3eee6; --panel:#faf8f3; --ink:#2a2620; --muted:#7d7466; --line:#ddd4c4; --brass:#8a5a14; --soft:#ece3d2; --code:#efe8da; --hit:#ffe9a8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1b1a17; --panel:#23211d; --ink:#e8e2d6; --muted:#a39a8a; --line:#3a362e; --brass:#d1a24b; --soft:#2d2a24; --code:#2b2822; --hit:#6b5416; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 20px; border-bottom:2px solid var(--ink); background:var(--panel); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-family:Georgia,"Songti SC","SimSun",serif; letter-spacing:.5px; }
+  header a { color:var(--brass); text-decoration:none; font-size:13px; }
+  .grow { flex:1; }
+  .sbox { display:flex; gap:6px; align-items:center; }
+  input[type=text], select { padding:5px 9px; border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:4px; font:inherit; }
+  input[type=text] { width:260px; }
+  button { padding:5px 12px; border:1px solid var(--brass); background:var(--brass); color:#fff; border-radius:4px; cursor:pointer; font:inherit; }
+  @media (prefers-color-scheme: dark) { button { color:#1b1a17; } }
+  .layout { display:flex; align-items:flex-start; }
+  nav { width:230px; flex:none; padding:14px 10px; border-right:1px solid var(--line); position:sticky; top:52px; max-height:calc(100vh - 52px); overflow:auto; }
+  nav h4 { margin:12px 8px 4px; font-size:12px; color:var(--muted); font-weight:600; letter-spacing:1px; }
+  nav a { display:block; padding:4px 10px; border-radius:4px; color:var(--ink); text-decoration:none; font-size:13px; cursor:pointer; }
+  nav a:hover { background:var(--soft); }
+  nav a.on { background:var(--brass); color:#fff; }
+  @media (prefers-color-scheme: dark) { nav a.on { color:#1b1a17; } }
+  main { flex:1; min-width:0; padding:18px 28px 60px; max-width:1200px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; color:var(--muted); font-size:12.5px; }
+  .doc h1 { font-family:Georgia,"Songti SC","SimSun",serif; font-size:24px; margin:4px 0 10px; border-bottom:2px solid var(--brass); padding-bottom:6px; }
+  .doc h2 { font-size:18px; margin:26px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .doc h3 { font-size:15px; margin:18px 0 6px; color:var(--brass); }
+  .doc p { margin:6px 0; }
+  .doc blockquote { margin:8px 0; padding:6px 14px; background:var(--soft); border-left:3px solid var(--brass); color:var(--muted); }
+  .doc code { background:var(--code); padding:1px 5px; border-radius:3px; font:12.5px Consolas,"Cascadia Mono",monospace; }
+  .doc pre { background:var(--code); padding:10px 14px; border-radius:6px; overflow:auto; }
+  .doc pre code { padding:0; background:none; }
+  .doc ul, .doc ol { padding-left:22px; margin:6px 0; }
+  .doc hr { border:0; border-top:1px solid var(--line); margin:16px 0; }
+  .twrap { overflow:auto; margin:8px 0; border:1px solid var(--line); border-radius:6px; background:var(--panel); }
+  table { border-collapse:collapse; width:100%; font-size:12.8px; }
+  th, td { padding:5px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:var(--soft); position:sticky; top:0; white-space:nowrap; font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  tr.hide { display:none; }
+  mark { background:var(--hit); color:inherit; padding:0 1px; border-radius:2px; }
+  .sres h2 { font-size:16px; margin:20px 0 6px; }
+  .empty { color:var(--muted); padding:30px 0; text-align:center; }
+  @media (max-width:800px) { nav { display:none; } main { padding:14px; } input[type=text]{ width:150px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Melvor Idle 2 · 知识库</h1>
+  <a href="/">← 返回调度面板</a>
+  <span class="grow"></span>
+  <form class="sbox" onsubmit="return globalSearch(event)">
+    <input type="text" id="gq" placeholder="搜索物品 / 任务 / 商店 / 敌人（中英文均可）" autocomplete="off">
+    <select id="gk">
+      <option value="">全部</option><option value="item">物品</option><option value="quest">任务</option>
+      <option value="shop">商店</option><option value="enemy">敌人</option><option value="astrology">占星</option><option value="agility">灵巧</option>
+    </select>
+    <button type="submit">搜索</button>
+  </form>
+</header>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main>
+    <div class="bar" id="bar" style="display:none">
+      <label><input type="checkbox" id="zhOn" checked onchange="applyZh()"> 显示中文名</label>
+      <span>在本页内筛选：</span><input type="text" id="fq" placeholder="输入关键字，只保留匹配的表格行" autocomplete="off" oninput="filterDoc()">
+      <span id="fcnt"></span>
+    </div>
+    <div class="doc" id="doc"><div class="empty">正在载入……</div></div>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let DOCS = [], CUR = null, RAWDOC = '', ZH = {};
+
+// ---- 极简 Markdown 渲染（标题 / 引用 / 列表 / 表格 / 代码 / 粗体 / 行内代码 / 分隔线）----
+function inline(t) {
+  t = esc(t);
+  t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  t = t.replace(/\*([^*\s][^*]*)\*/g, '<i>$1</i>');
+  return t;
+}
+function splitRow(line) {
+  let s = line.trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|')) s = s.slice(0, -1);
+  const out = []; let cur = '', inCode = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '`') inCode = !inCode;
+    if (ch === '\\' && s[i + 1] === '|') { cur += '|'; i++; continue; }
+    if (ch === '|' && !inCode) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+function renderMd(md) {
+  const lines = md.replace(/\r/g, '').split('\n');
+  const out = []; let i = 0, list = null;
+  const closeList = () => { if (list) { out.push('</' + list + '>'); list = null; } };
+  while (i < lines.length) {
+    const ln = lines[i];
+    if (/^```/.test(ln)) {
+      closeList(); const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>'); continue;
+    }
+    if (/^\s*\|/.test(ln) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      closeList();
+      const head = splitRow(ln); i += 2; const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(splitRow(lines[i++]));
+      out.push('<div class="twrap"><table><thead><tr>' + head.map(h => '<th>' + inline(h) + '</th>').join('') + '</tr></thead><tbody>' +
+        rows.map(r => '<tr>' + head.map((_, k) => '<td>' + inline(r[k] || '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+      continue;
+    }
+    let m;
+    if ((m = ln.match(/^(#{1,4})\s+(.*)$/))) { closeList(); out.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>'); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(ln)) { closeList(); out.push('<hr>'); i++; continue; }
+    if ((m = ln.match(/^>\s?(.*)$/))) {
+      closeList(); const buf = [m[1]]; i++;
+      while (i < lines.length && /^>/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+      out.push('<blockquote>' + buf.map(inline).join('<br>') + '</blockquote>'); continue;
+    }
+    if ((m = ln.match(/^\s*([-*]|\d+\.)\s+(.*)$/))) {
+      const tag = /\d/.test(m[1]) ? 'ol' : 'ul';
+      if (list !== tag) { closeList(); out.push('<' + tag + '>'); list = tag; }
+      out.push('<li>' + inline(m[2]) + '</li>'); i++; continue;
+    }
+    if (!ln.trim()) { closeList(); i++; continue; }
+    closeList(); out.push('<p>' + inline(ln) + '</p>'); i++;
+  }
+  closeList();
+  return out.join('\n');
+}
+
+// ---- 文档导航 / 载入 ----
+const SKILL_ZH = { agility: '灵巧', astrology: '占星', beastcrafting: '野兽制作', combat: '战斗', cooking: '烹饪', crafting: '制造', farming: '农耕', firemaking: '生火', fishing: '钓鱼', fletching: '弓匠', herblore: '草药学', hunting: '狩猎', mining: '采矿', ranching: '畜牧', runecrafting: '符文锻造', shop: '商店', smithing: '锻造', thieving: '扒窃', upgrades: '升级与套装', woodcutting: '伐木' };
+function navTitle(d) {
+  if (/[一-龥]/.test(d.title)) return d.title.replace(/^Melvor Idle 2\s*/, '');
+  const z = SKILL_ZH[d.id.split('/').pop().toLowerCase()];
+  return z ? d.title + '（' + z + '）' : d.title;
+}
+async function loadList() {
+  const r = await fetch('/kb/list'); DOCS = (await r.json()).docs || [];
+  const groups = {};
+  DOCS.forEach(d => (groups[d.group] = groups[d.group] || []).push(d));
+  $('nav').innerHTML = Object.keys(groups).map(g => '<h4>' + esc(g) + '</h4>' +
+    groups[g].map(d => '<a data-id="' + esc(d.id) + '" onclick="openDoc(\'' + esc(d.id) + '\')">' + esc(navTitle(d)) + '</a>').join('')).join('');
+}
+async function openDoc(id, push = true) {
+  CUR = id;
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.id === id));
+  $('doc').innerHTML = '<div class="empty">正在载入……</div>';
+  const r = await fetch('/kb/doc?name=' + encodeURIComponent(id));
+  if (!r.ok) { $('doc').innerHTML = '<div class="empty">文档不存在</div>'; return; }
+  RAWDOC = await r.text();
+  $('doc').innerHTML = renderMd(RAWDOC);
+  applyZh();
+  $('bar').style.display = 'flex'; $('fq').value = ''; $('fcnt').textContent = '';
+  if (push) history.replaceState(null, '', '#' + id);
+  window.scrollTo(0, 0);
+}
+// ---- 中文名：把英文名称 / ID 后面补上（中文） ----
+const zhOf = k => { const v = ZH[k] || ZH[k.replace(/\s+/g, '')]; return v && v !== k ? v : null; };
+function zhToken(tok) {
+  const m = tok.match(/^(\s*\d+[×x]\s*)?(.+?)(\s*\([\d.]+%\))?\s*$/);
+  if (!m) return tok;
+  const z = zhOf(m[2].trim());
+  return z ? tok.replace(m[2], m[2] + '（' + z + '）') : tok;
+}
+function applyZh() {
+  const root = $('doc');
+  root.querySelectorAll('[data-zh]').forEach(n => { n.replaceWith(document.createTextNode(n.dataset.zh)); });
+  root.querySelectorAll('span.zh').forEach(n => n.remove());
+  if (!$('zhOn').checked || !Object.keys(ZH).length) return;
+  // 1) 行内代码里的 ID：MelvorBase:WildCow -> 追加中文
+  root.querySelectorAll('code').forEach(c => {
+    if (c.closest('pre')) return;
+    const id = c.textContent.trim();
+    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) return;
+    const z = zhOf(id.split(':').pop());
+    if (z) c.insertAdjacentHTML('afterend', '<span class="zh">（' + esc(z) + '）</span>');
+  });
+  // 2) 表格单元格里的英文名称（支持 "9× Raw Chicken, 15× Feathers" 这种逗号列表）
+  root.querySelectorAll('td, li').forEach(el => {
+    el.childNodes.forEach(n => {
+      if (n.nodeType !== 3) return;
+      const t = n.nodeValue; if (!/[A-Za-z]/.test(t)) return;
+      const out = t.split(/(,\s*)/).map(tok => (/^,\s*$/.test(tok) ? tok : zhToken(tok))).join('');
+      if (out !== t) { const sp = document.createElement('span'); sp.dataset.zh = t; sp.textContent = out; n.replaceWith(sp); }
+    });
+  });
+}
+function filterDoc() {
+  const q = $('fq').value.trim().toLowerCase();
+  const rows = document.querySelectorAll('#doc tbody tr');
+  // 先清除旧高亮
+  document.querySelectorAll('#doc mark').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+  let shown = 0;
+  rows.forEach(tr => {
+    const hit = !q || tr.textContent.toLowerCase().includes(q);
+    tr.classList.toggle('hide', !hit);
+    if (hit) shown++;
+  });
+  $('fcnt').textContent = q ? ('匹配 ' + shown + ' / ' + rows.length + ' 行') : '';
+  if (q) {
+    const w = document.createTreeWalker($('doc'), NodeFilter.SHOW_TEXT); const nodes = [];
+    while (w.nextNode()) nodes.push(w.currentNode);
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    nodes.forEach(n => {
+      if (!re.test(n.nodeValue) || n.parentElement.closest('tr.hide')) { re.lastIndex = 0; return; }
+      re.lastIndex = 0;
+      const span = document.createElement('span');
+      span.innerHTML = esc(n.nodeValue).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), m => '<mark>' + m + '</mark>');
+      n.replaceWith(span);
+    });
+  }
+}
+
+// ---- 全局搜索 ----
+const COL_ZH = { id: 'ID', name: '英文名', name_zh: '中文名', sells_for: '售价', capabilities: '能力', equip_type: '装备类型', equip_reqs: '装备需求', toolbelt_slot: '工具带槽位', category: '分类', prereq_quests: '前置任务', rewards: '奖励', step_count: '步骤数', price: '价格', requirements: '需求', level: '等级', hp: '生命', max_hit: '最大伤害', drops: '掉落' };
+const SEC_ZH = { items: '物品', quests: '任务', shop: '商店', enemies: '敌人', astrology: '占星', agility: '灵巧', recipes: '配方' };
+function cell(v) {
+  if (v == null) return '';
+  if (typeof v === 'object') return esc(JSON.stringify(v));
+  return esc(v);
+}
+async function globalSearch(ev) {
+  ev.preventDefault();
+  const q = $('gq').value.trim(); if (!q) return false;
+  const kind = $('gk').value;
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('on'));
+  $('bar').style.display = 'none';
+  $('doc').innerHTML = '<div class="empty">搜索中……</div>';
+  const r = await fetch('/kb/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : ''));
+  const d = await r.json();
+  if (d.error) { $('doc').innerHTML = '<div class="empty">' + esc(d.error) + '</div>'; return false; }
+  const res = d.results || d;
+  const keys = Object.keys(res).filter(k => Array.isArray(res[k]) && res[k].length);
+  if (!keys.length) { $('doc').innerHTML = '<div class="empty">没有找到「' + esc(q) + '」相关内容</div>'; return false; }
+  $('doc').innerHTML = '<div class="sres"><h1>搜索：' + esc(q) + '</h1>' + keys.map(k => {
+    const rows = res[k]; const cols = []; rows.forEach(o => Object.keys(o).forEach(c => { if (!cols.includes(c)) cols.push(c); }));
+    return '<h2>' + esc(SEC_ZH[k] || k) + '（' + rows.length + '）</h2><div class="twrap"><table><thead><tr>' + cols.map(c => '<th>' + esc(COL_ZH[c] || c) + '</th>').join('') +
+      '</tr></thead><tbody>' + rows.map(o => '<tr>' + cols.map(c => '<td>' + cell(o[c]) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  }).join('') + '</div>';
+  window.scrollTo(0, 0);
+  return false;
+}
+
+(async () => {
+  try { ZH = await (await fetch('/kb/zh')).json(); } catch (e) { ZH = {}; }
+  try { await loadList(); } catch (e) { $('doc').innerHTML = '<div class="empty">无法载入文档列表：' + esc(e.message) + '（请通过 http://127.0.0.1:17818/kb 打开）</div>'; return; }
+  const h = decodeURIComponent((location.hash || '').slice(1));
+  await openDoc(DOCS.some(d => d.id === h) ? h : (DOCS[0] && DOCS[0].id), false);
+  const qp = new URLSearchParams(location.search);
+  if (qp.get('q')) { $('gq').value = qp.get('q'); $('gk').value = qp.get('kind') || ''; await globalSearch({ preventDefault() {} }); }
+})();
+</script>
+</body>
+</html>
