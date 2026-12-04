@@ -335,7 +335,46 @@ namespace Melvor2Bridge
             return result;
         }
 
+        private static bool _frameHooked;
+        private static readonly object _hookLock = new object();
+
+        /// <summary>
+        /// Make sure queued main-thread jobs get drained. Preferred: hook SceneTree.ProcessFrame ONCE so the
+        /// Godot main thread drains the queue every frame. The previous approach called SceneTree.CreateTimer
+        /// from the calling (worker) thread for every job; that mutates the tree's timer list while the main
+        /// thread iterates it, which is not thread-safe and was the prime suspect for 0xc0000005 crashes
+        /// inside Melvor2.exe. The per-call timer is kept only as a fallback.
+        /// </summary>
         private static void ScheduleDrain()
+        {
+            if (_frameHooked) return;
+            lock (_hookLock)
+            {
+                if (_frameHooked) return;
+                try
+                {
+                    object loop = CallGodotEngineGetMainLoop();
+                    if (loop == null) throw new InvalidOperationException("Godot main loop not ready");
+                    var frameEv = loop.GetType().GetEvent("ProcessFrame");
+                    if (frameEv != null && frameEv.EventHandlerType == typeof(Action))
+                    {
+                        frameEv.AddEventHandler(loop, (Action)Drain);
+                        _frameHooked = true;
+                        Log("main-thread drain hooked to SceneTree.ProcessFrame");
+                        return;
+                    }
+                    Log("SceneTree.ProcessFrame not available; falling back to per-job timers");
+                }
+                catch (InvalidOperationException) { throw; }
+                catch (Exception e)
+                {
+                    Log("hooking ProcessFrame failed (" + e.GetType().Name + ": " + e.Message + "); falling back to per-job timers");
+                }
+            }
+            ScheduleDrainViaTimer();
+        }
+
+        private static void ScheduleDrainViaTimer()
         {
             object mainLoop = CallGodotEngineGetMainLoop();
             if (mainLoop == null) throw new InvalidOperationException("Godot main loop not ready");
