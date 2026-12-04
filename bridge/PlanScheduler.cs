@@ -422,11 +422,13 @@ namespace Melvor2Bridge
             {
                 var st = _state.Status;
                 if (st == "running" || st == "paused" || st == "pending_start")
-                    return JsonSerializer.Serialize(new Dictionary<string, object>
-                    {
-                        ["ok"] = false,
-                        ["error"] = "plan is active (" + st + "); cancel it first"
-                    });
+                {
+                    // Active plan: only wipe the finished-step history, keep the plan running.
+                    _state.History = new List<StepHistoryEntry>();
+                    PersistStateLocked();
+                    Bridge.Log("Plan history cleared by user (plan stays active)");
+                    return HandleStatus();
+                }
                 _state = new PlanState();
                 ResetStepRuntime();
                 try { if (File.Exists(PlanFilePath)) File.Delete(PlanFilePath); }

@@ -1056,7 +1056,8 @@ async function planCmd(act, body) {
 }
 
 function clearPlan() {
-  if (!confirm('清除已结束的计划记录吗？（会删除 melvor2_plan.json）')) return;
+  const active = lastPlan && ['running', 'paused', 'pending_start'].includes(lastPlan.status);
+  if (!confirm(active ? '清除"已完成记录"吗？（正在执行的计划不受影响，会继续运行）' : '清除已结束的计划记录吗？（会删除 melvor2_plan.json）')) return;
   planCmd('clear');
 }
 
@@ -1273,7 +1274,7 @@ function renderPlan() {
   document.getElementById('btnPause').disabled = !liveConnected || status !== 'running';
   document.getElementById('btnResume').disabled = !liveConnected || (status !== 'paused' && status !== 'pending_start');
   document.getElementById('btnSkip').disabled = !liveConnected || curIdx >= steps.length || status === 'completed' || status === 'cancelled';
-  document.getElementById('btnClear').disabled = !liveConnected || status === 'idle' || status === 'running' || status === 'paused' || status === 'pending_start';
+  document.getElementById('btnClear').disabled = !liveConnected || status === 'idle';
   document.getElementById('btnCancel').disabled = !liveConnected || status === 'completed' || status === 'cancelled' || status === 'idle';
 
   // Active step spotlight
