@@ -37,6 +37,7 @@ from .plan_validator import (
     search_knowledge_data,
     validate_plan_dict,
 )
+from .paths import data_dir, is_game_running
 from .save_io import active_save, find_save_files, load_save
 from .save_parser import ParsedSave
 
@@ -49,19 +50,11 @@ BRIDGE_PORT = int(os.environ.get("MELVOR2_BRIDGE_PORT", "17817"))
 
 
 def _plan_file_path() -> Path:
-    appdata = os.environ.get("APPDATA", "")
-    return Path(appdata) / "Games By Malcs" / "Melvor Idle 2" / "melvor2_plan.json"
+    return data_dir() / "melvor2_plan.json"
 
 
 def _is_game_running() -> bool:
-    import subprocess
-
-    out = subprocess.run(
-        ["tasklist", "/fi", "imagename eq Melvor2.exe", "/fo", "csv"],
-        capture_output=True,
-        text=True,
-    ).stdout
-    return "Melvor2.exe" in out
+    return is_game_running()
 
 
 def _get_save() -> tuple[ParsedSave, Path, bool]:
@@ -119,7 +112,7 @@ def _bridge_call(path: str, payload: dict | None = None) -> str:
             {
                 "ok": False,
                 "error": f"Bridge unavailable: {e}. "
-                "Launch the game via Steam with bridge/InstallBridge.ps1 run to enable live actions.",
+                "Launch the game via Steam after installing the bridge (bridge/InstallBridge.ps1 on Windows, bridge/InstallBridge.sh on Linux) to enable live actions.",
             },
             ensure_ascii=False,
         )
@@ -681,7 +674,7 @@ def get_live_state() -> str:
     """Get live in-game state from the bridge hook (skills, currencies, active
     actions with timers, HP, selected food, quests summary, and plan status)."""
     if not _bridge_available():
-        return json.dumps({"error": "Bridge not reachable. Launch the game via Steam with InstallBridge.ps1 installed."})
+        return json.dumps({"error": "Bridge not reachable. Launch the game via Steam with the bridge installed (InstallBridge.ps1 / InstallBridge.sh)."})
     return _bridge_call("/state")
 
 

@@ -780,13 +780,45 @@ namespace Melvor2Bridge
             return level;
         }
 
+        // Mirrors Godot's user:// directory so the bridge, the game and the Python
+        // MCP server (melvor2_mcp/paths.py) always agree on one location:
+        //   MELVOR2_DATA_DIR (explicit override, all platforms)
+        //   Windows: %APPDATA%
+        //   macOS  : ~/Library/Application Support
+        //   Linux  : $XDG_DATA_HOME, default ~/.local/share
+        // (.NET's SpecialFolder.ApplicationData is ~/.config on Linux, which is NOT
+        // where Godot puts user data, so it must not be used there.)
+        private static string ResolveDataFolder()
+        {
+            var overrideDir = Environment.GetEnvironmentVariable("MELVOR2_DATA_DIR");
+            if (!string.IsNullOrEmpty(overrideDir)) return overrideDir;
+
+            string baseDir;
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                baseDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            }
+            else
+            {
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+                {
+                    baseDir = Path.Combine(home, "Library", "Application Support");
+                }
+                else
+                {
+                    var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+                    baseDir = !string.IsNullOrEmpty(xdg) ? xdg : Path.Combine(home, ".local", "share");
+                }
+            }
+            return Path.Combine(baseDir, "Games By Malcs", "Melvor Idle 2");
+        }
+
         internal static string DataFolder
         {
             get
             {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Games By Malcs", "Melvor Idle 2");
+                var dir = ResolveDataFolder();
                 Directory.CreateDirectory(dir);
                 return dir;
             }

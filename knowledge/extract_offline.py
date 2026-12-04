@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline extractor for Melvor Idle 2 game data and localization.
 
-Reads the embedded Godot 4 PCK directly from Melvor2.exe (no need to launch
-the game or load a save!) and extracts:
+Reads the embedded Godot 4 PCK directly from the game executable
+(Melvor2.exe on Windows, MelvorIdle2.x86_64 on Linux - no need to launch the
+game or load a save!) and extracts:
   - knowledge/data/MelvorBase.json   (full 15MB game database: items, recipes,
                                       shop prices, quests, enemies, drops, etc.)
   - knowledge/data/en_GB.po          (English localization)
@@ -27,6 +28,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO
@@ -58,6 +60,50 @@ def find_pe_pck_section(f: BinaryIO) -> tuple[int, int]:
         if name == "pck":
             return raw_ptr, raw_size
     raise ValueError("No embedded 'pck' section found in executable")
+
+
+def find_elf_pck_section(f: BinaryIO) -> tuple[int, int]:
+    """Locate the 'pck' section in a Linux ELF64 executable (pure stdlib)."""
+    f.seek(0)
+    ident = f.read(16)
+    if ident[:4] != b"\x7fELF":
+        raise ValueError("Not an ELF executable (missing \\x7fELF header)")
+    if ident[4] != 2 or ident[5] != 1:
+        raise ValueError("Only little-endian ELF64 executables are supported")
+    hdr = f.read(48)
+    # e_shoff @0x28, e_shentsize @0x3A, e_shnum @0x3C, e_shstrndx @0x3E (from file start)
+    e_shoff = struct.unpack_from("<Q", hdr, 0x28 - 16)[0]
+    e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", hdr, 0x3A - 16)
+    if not e_shoff or not e_shnum:
+        raise ValueError("ELF has no section headers")
+
+    def section(i: int) -> tuple[int, int, int]:
+        f.seek(e_shoff + i * e_shentsize)
+        sh = f.read(e_shentsize)
+        name_off = struct.unpack_from("<I", sh, 0)[0]
+        offset, size = struct.unpack_from("<QQ", sh, 0x18)
+        return name_off, offset, size
+
+    _, str_off, str_size = section(e_shstrndx)
+    f.seek(str_off)
+    strtab = f.read(str_size)
+    for i in range(e_shnum):
+        name_off, offset, size = section(i)
+        end = strtab.find(b"\x00", name_off)
+        if strtab[name_off:end] == b"pck":
+            return offset, size
+    raise ValueError("No embedded 'pck' section found in executable")
+
+
+def find_pck_section(f: BinaryIO) -> tuple[int, int]:
+    """Find the embedded Godot PCK in a PE (Windows) or ELF (Linux) executable."""
+    f.seek(0)
+    magic = f.read(4)
+    if magic[:2] == b"MZ":
+        return find_pe_pck_section(f)
+    if magic == b"\x7fELF":
+        return find_elf_pck_section(f)
+    raise ValueError("Unsupported executable format (expected Windows PE or Linux ELF)")
 
 
 def read_pck_index(f: BinaryIO, pck_off: int) -> tuple[dict, list[tuple[str, int, int, int]]]:
@@ -96,11 +142,11 @@ def read_pck_index(f: BinaryIO, pck_off: int) -> tuple[dict, list[tuple[str, int
 
 
 def extract_from_exe(exe_path: Path, out_dir: Path) -> dict:
-    """Extract game data JSON packages and PO locales from Melvor2.exe."""
+    """Extract game data JSON packages and PO locales from the game executable."""
     out_dir.mkdir(parents=True, exist_ok=True)
     extracted: list[dict] = []
     with open(exe_path, "rb") as f:
-        pck_off, pck_size = find_pe_pck_section(f)
+        pck_off, pck_size = find_pck_section(f)
         header, entries = read_pck_index(f, pck_off)
         for path, abs_off, sz, fl in entries:
             is_pkg = path.startswith("Data/Packages/") and path.endswith(".json")
@@ -138,7 +184,7 @@ def extract_from_exe(exe_path: Path, out_dir: Path) -> dict:
 def probe_code_metadata(game_root: Path) -> dict:
     """Extract SaveVersion & version string from existing decompiled source if present."""
     info: dict = {}
-    decompiled = Path(os.environ.get("TEMP", "")) / "opencode" / "melvor2-mcp" / "decompiled" / "GamesByMalcs.Melvor2.decompiled.cs"
+    decompiled = Path(os.environ.get("TEMP") or tempfile.gettempdir()) / "opencode" / "melvor2-mcp" / "decompiled" / "GamesByMalcs.Melvor2.decompiled.cs"
     if decompiled.is_file():
         text = decompiled.read_text(encoding="utf-8", errors="replace")
         m_ver = re.search(r'enum\s+SaveVersion\s*\{([^}]+)\}', text)
@@ -178,63 +224,91 @@ def run_decompile(game_root: Path, out_dir: Path) -> None:
     subprocess.run([ilspy, str(dll), "-o", str(decomp_dir)], check=True)
 
 
-def detect_game_exe() -> Path | None:
-    """Auto-detect Melvor2.exe from relative path or Windows Steam libraries."""
-    rel = DEFAULT_GAME_ROOT / "Melvor2.exe"
-    if rel.is_file():
-        return rel
+GAME_EXE_NAMES = ("Melvor2.exe", "MelvorIdle2.x86_64")
 
-    steam_roots: list[Path] = []
+
+def _find_exe_in(folder: Path) -> Path | None:
+    for name in GAME_EXE_NAMES:
+        cand = folder / name
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _steam_roots() -> list[Path]:
+    roots: list[Path] = []
     if sys.platform == "win32":
         try:
             import winreg
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
                 sp, _ = winreg.QueryValueEx(k, "SteamPath")
                 if sp:
-                    steam_roots.append(Path(sp))
+                    roots.append(Path(sp))
         except Exception:
             pass
-    steam_roots.extend([
-        Path(r"C:\Program Files (x86)\Steam"),
-        Path(r"C:\Program Files\Steam"),
-    ])
+        roots.extend([
+            Path(r"C:\Program Files (x86)\Steam"),
+            Path(r"C:\Program Files\Steam"),
+        ])
+    elif sys.platform == "darwin":
+        roots.append(Path.home() / "Library" / "Application Support" / "Steam")
+    else:
+        home = Path.home()
+        roots.extend([
+            home / ".local" / "share" / "Steam",
+            home / ".steam" / "steam",
+            home / ".steam" / "root",
+            home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",
+            home / "snap" / "steam" / "common" / ".local" / "share" / "Steam",
+        ])
+    return roots
+
+
+def detect_game_exe() -> Path | None:
+    """Auto-detect the game executable from a relative path or Steam libraries."""
+    rel = _find_exe_in(DEFAULT_GAME_ROOT)
+    if rel:
+        return rel
 
     libraries: list[Path] = []
     seen: set[str] = set()
-    for sr in steam_roots:
+
+    def add(lib: Path) -> None:
+        try:
+            key = str(lib.resolve()).lower()
+        except OSError:
+            key = str(lib).lower()
+        if lib.is_dir() and key not in seen:
+            seen.add(key)
+            libraries.append(lib)
+
+    for sr in _steam_roots():
         if not sr.is_dir():
             continue
-        for cand_lib in [sr]:
-            k = str(cand_lib).lower()
-            if k not in seen:
-                seen.add(k)
-                libraries.append(cand_lib)
+        add(sr)
         vdf = sr / "steamapps" / "libraryfolders.vdf"
         if vdf.is_file():
             text = vdf.read_text(encoding="utf-8", errors="replace")
             for m in re.finditer(r'"path"\s+"([^"]+)"', text):
-                lp = Path(m.group(1).replace("\\\\", "\\"))
-                k = str(lp).lower()
-                if lp.is_dir() and k not in seen:
-                    seen.add(k)
-                    libraries.append(lp)
+                add(Path(m.group(1).replace("\\\\", "\\")))
 
     for lib in libraries:
-        exe = lib / "steamapps" / "common" / "Melvor Idle 2" / "Melvor2.exe"
-        if exe.is_file():
+        exe = _find_exe_in(lib / "steamapps" / "common" / "Melvor Idle 2")
+        if exe:
             return exe
-    for drv in ("C", "D", "E", "F", "G"):
-        for sub in ("SteamLibrary", "Steam", r"Program Files (x86)\Steam"):
-            exe = Path(f"{drv}:\\{sub}\\steamapps\\common\\Melvor Idle 2\\Melvor2.exe")
-            if exe.is_file():
-                return exe
+    if sys.platform == "win32":
+        for drv in ("C", "D", "E", "F", "G"):
+            for sub in ("SteamLibrary", "Steam", r"Program Files (x86)\Steam"):
+                exe = _find_exe_in(Path(f"{drv}:\\{sub}\\steamapps\\common\\Melvor Idle 2"))
+                if exe:
+                    return exe
     return None
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Offline Melvor Idle 2 data extractor")
     ap.add_argument("--exe", type=Path, default=None,
-                    help="Path to Melvor2.exe (auto-detected via Steam if omitted)")
+                    help="Path to the game executable: Melvor2.exe or MelvorIdle2.x86_64 (auto-detected via Steam if omitted)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT,
                     help="Output directory (default: knowledge/data)")
     ap.add_argument("--decompile", action="store_true",
@@ -244,8 +318,8 @@ def main() -> int:
     exe_path = args.exe or detect_game_exe()
     if exe_path is None or not exe_path.is_file():
         print(
-            f"ERROR: Melvor2.exe not found (tried {args.exe or 'Steam auto-detection'}). "
-            "Pass --exe \"<path\\to\\Melvor2.exe>\"",
+            f"ERROR: game executable not found (tried {args.exe or 'Steam auto-detection'}). "
+            "Pass --exe \"<path to Melvor2.exe or MelvorIdle2.x86_64>\"",
             file=sys.stderr,
         )
         return 1

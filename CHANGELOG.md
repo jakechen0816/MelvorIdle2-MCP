@@ -1,5 +1,11 @@
 # Changelog — Melvor2-MCP
 
+## Unreleased — Linux 支持
+
+- 新增 Steam 原生 Linux 版支持：`Setup.sh`、`bridge/InstallBridge.sh`/`UninstallBridge.sh`、`StartDashboard.sh`、`bridge/linux/`（原生 libhostfxr 包装器）。
+- `melvor2_mcp/paths.py` 统一数据目录与游戏进程检测；存档解压在非 Windows 使用纯 Python brotli；`extract_offline.py` 支持 ELF 内嵌 PCK 与 Linux Steam 探测。
+- 桥接 `DataFolder` 在 Linux 对齐 Godot `user://`（XDG_DATA_HOME），支持 `MELVOR2_DATA_DIR`。
+
 ## V0.0.4-0118a (2026-12-02)
 
 > **MCP 插件版本**：`V0.0.4`（共 28 个 MCP 工具）  

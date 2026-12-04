@@ -46,6 +46,23 @@
 
 ---
 
+## Linux 安装（Steam 原生 Linux 版）
+
+已适配 Steam 原生 Linux 版（`MelvorIdle2.x86_64`，x86_64）。无需 .NET SDK / gcc / Wine，预编译的 `bridge/libhostfxr_wrapper.so` 与桥接 DLL 已随仓库附带。
+
+```bash
+./Setup.sh                      # 创建 .venv、离线提取知识库、安装桥接、生成 mcp_config.local.json（先关闭游戏）
+./Setup.sh --game-dir "/path/to/Melvor Idle 2"   # 游戏不在默认 Steam 库时
+```
+
+- 存档/日志目录为 `~/.local/share/Games By Malcs/Melvor Idle 2/`（可用环境变量 `MELVOR2_DATA_DIR` 覆盖，桥接与 Python 侧共用）。
+- 存档解压在 Linux 使用纯 Python `brotli`，不再依赖 .NET。
+- 注册到 Claude Code：`claude mcp add melvor-idle-2 --scope local -e MELVOR2_BRIDGE_PORT=17817 -- "$PWD/.venv/bin/python" -m melvor2_mcp`
+- 维护：`./bridge/InstallBridge.sh`（游戏更新/Steam 校验后重装，`--rebuild` 需 gcc + dotnet SDK）、`./bridge/UninstallBridge.sh`、`./StartDashboard.sh --open`。
+- 原理：Godot 加载 `<data>/libhostfxr.so`；包装器替换它并把原版改名为 `libhostfxr_clr.so`（DT_NEEDED 依赖），仅拦截 `hostfxr_get_runtime_delegate` 以拉起桥接。glibc 符号已钉在旧版本，兼容 Steam soldier 运行时。
+
+---
+
 ## 快速安装 Quick Start (Windows)
 
 ### 环境要求

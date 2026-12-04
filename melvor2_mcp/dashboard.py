@@ -23,6 +23,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .paths import data_dir
 from .plan_validator import compute_offline_mastery
 from .save_io import active_save, load_save
 
@@ -32,7 +33,7 @@ BRIDGE_PORT = int(os.environ.get("MELVOR2_BRIDGE_PORT", "17817"))
 
 
 def _data_dir() -> Path:
-    return Path(os.environ.get("APPDATA", "")) / "Games By Malcs" / "Melvor Idle 2"
+    return data_dir()
 
 
 def _bridge_up() -> bool:
