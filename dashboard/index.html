@@ -504,6 +504,8 @@
     align-items: center;
     gap: 5px;
   }
+  .t-del { display: block; margin: 6px 0 0 auto; padding: 1px 8px; font-size: 11px; cursor: pointer; background: transparent; color: var(--crimson); border: 1px solid var(--crimson); border-radius: 3px; opacity: .75; }
+  .t-del:hover { opacity: 1; }
   .t-row.running .t-state { color: var(--brass); font-weight: 600; }
   .t-row.done .t-state { color: var(--pine); }
   .t-row.failed .t-state { color: var(--crimson); }
@@ -1065,6 +1067,15 @@ function clearPlan() {
   planCmd('clear');
 }
 
+function removeStep(i) {
+  const st = lastPlan && lastPlan.plan && lastPlan.plan.steps && lastPlan.plan.steps[i];
+  if (!st) return;
+  if (!confirm('从计划中删除第 ' + (i + 1) + ' 步吗？
+' + (st.label || st.op) + '
+（只影响还没开始的步骤，不会影响正在执行的动作）')) return;
+  planCmd('remove_step', { index: i });
+}
+
 function cancelPlan() {
   if (!confirm('确定取消当前行动计划吗？')) return;
   const stopAct = confirm('是否同时停止当前游戏内正在进行的动作？');
@@ -1344,7 +1355,7 @@ function renderPlan() {
           </div>
           ${(cls !== 'done' && cls !== 'failed' && cls !== 'running') ? progressHtml(pState.plan, i, s, i === curIdx ? (pState.current_step_progress || {}) : null, true) : ''}
         </div>
-        <div class="t-state">${esc(stText)}</div>
+        <div class="t-state">${esc(stText)}${(cls === 'pending' && ['running', 'paused', 'pending_start'].includes(status) && steps.length > 1) ? `<button class="t-del" onclick="removeStep(${i})" title="从计划中删除这一步">删除</button>` : ''}</div>
       </div>
     `);
   });

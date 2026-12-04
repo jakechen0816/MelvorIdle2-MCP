@@ -335,6 +335,40 @@ namespace Melvor2Bridge
             return HandleStatus();
         }
 
+        /// <summary>
+        /// Remove a not-yet-started step from the active plan. body: {"index": N} (0-based).
+        /// Steps that already ran, or the one running right now, cannot be removed (use skip).
+        /// </summary>
+        public static string HandleRemoveStep(string body)
+        {
+            int index = -1;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(body))
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("index", out var ix) && ix.TryGetInt32(out var iv)) index = iv;
+                }
+            }
+            catch { }
+            lock (LockObj)
+            {
+                string Fail(string why) => JsonSerializer.Serialize(new Dictionary<string, object> { ["ok"] = false, ["error"] = why });
+                var st = _state.Status;
+                if (_state.Plan?.Steps == null || (st != "running" && st != "paused" && st != "pending_start"))
+                    return Fail("no active plan");
+                if (index < 0 || index >= _state.Plan.Steps.Count) return Fail("step index out of range");
+                bool notStarted = st == "pending_start" ? index >= _state.CurrentIndex : index > _state.CurrentIndex;
+                if (!notStarted) return Fail("only steps that have not started can be removed (use skip for the running step)");
+                if (_state.Plan.Steps.Count <= 1) return Fail("cannot remove the only step");
+                var removed = _state.Plan.Steps[index];
+                _state.Plan.Steps.RemoveAt(index);
+                PersistStateLocked();
+                Bridge.Log("Plan step removed by user: #" + index + " " + (removed?.Label ?? removed?.Op));
+            }
+            return HandleStatus();
+        }
+
         public static string HandleSkip()
         {
             lock (LockObj)

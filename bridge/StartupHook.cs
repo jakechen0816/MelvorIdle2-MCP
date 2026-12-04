@@ -202,6 +202,9 @@ namespace Melvor2Bridge
                     case "/plan/skip":
                         json = GuardMutator(() => PlanScheduler.HandleSkip());
                         break;
+                    case "/plan/remove_step":
+                        json = GuardMutator(() => PlanScheduler.HandleRemoveStep(body));
+                        break;
                     case "/plan/cancel":
                         json = Safe(() => PlanScheduler.HandleCancel(body));
                         break;
