@@ -1341,7 +1341,7 @@ function renderPlan() {
             <span class="t-cond">${esc(condText)}</span>
             ${histText ? `<span class="t-hist">${esc(histText)}</span>` : ''}
           </div>
-          ${(cls !== 'done' && cls !== 'failed') ? progressHtml(pState.plan, i, s, i === curIdx ? (pState.current_step_progress || {}) : null, true) : ''}
+          ${(cls !== 'done' && cls !== 'failed' && cls !== 'running') ? progressHtml(pState.plan, i, s, i === curIdx ? (pState.current_step_progress || {}) : null, true) : ''}
         </div>
         <div class="t-state">${esc(stText)}</div>
       </div>
