@@ -897,7 +897,7 @@ let lastBank = {};
 function planNeedsBank(p) {
   const steps = p && p.plan && p.plan.steps;
   if (!steps || !['running', 'paused', 'pending_start'].includes(p.status)) return false;
-  return steps.some(st => st.until && ((st.until.item_qty && st.until.item_qty.gte != null) || (st.until.item_gained && st.until.item_gained.amount)));
+  return steps.some(st => st.until && ((st.until.item_qty && st.until.item_qty.gte != null) || (st.until.item_gained && st.until.item_gained.amount)) || (st.params && st.params.trap));
 }
 let lastAnimals = {};
 function planNeedsAnimals(p) {
@@ -912,6 +912,11 @@ function gainBaseKey(plan, idx, item) { return `m2_gain_${plan && plan.created_a
 function progressHtml(plan, idx, s, prog, small) {
   const u = s && s.until; if (!u) return '';
   const out = [];
+  // 狩猎：剩余陷阱（消耗品）数量
+  if (s.params && s.params.trap) {
+    const tq = bankQty(s.params.trap);
+    if (tq != null) out.push(`<div class="prog-line${small ? ' small' : ''}"><span class="prog-txt">剩余 ${esc(zid(s.params.trap))} <b>${Number(tq).toLocaleString()}</b> 个</span></div>`);
+  }
   const mk = (label, cur, target) => {
     const pct = target > 0 ? Math.max(0, Math.min(100, cur / target * 100)) : 0;
     return `<div class="prog-line${small ? ' small' : ''}"><span class="prog-txt">${esc(label)} <b>${Number(cur).toLocaleString()}</b> / ${Number(target).toLocaleString()}（${pct.toFixed(0)}%）</span><span class="prog-bar"><span class="prog-fill" style="width:${pct}%"></span></span></div>`;
