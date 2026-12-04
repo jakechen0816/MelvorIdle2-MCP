@@ -899,6 +899,13 @@ function planNeedsBank(p) {
   if (!steps || !['running', 'paused', 'pending_start'].includes(p.status)) return false;
   return steps.some(st => st.until && ((st.until.item_qty && st.until.item_qty.gte != null) || (st.until.item_gained && st.until.item_gained.amount)));
 }
+let lastAnimals = {};
+function planNeedsAnimals(p) {
+  const steps = p && p.plan && p.plan.steps;
+  if (!steps || p.status !== 'running') return false;
+  const st = steps[p.current_index];
+  return !!(st && st.until && st.until.animal_level);
+}
 function bankQty(id) { return lastBank[id] != null ? lastBank[id] : null; }
 function gainBaseKey(plan, idx, item) { return `m2_gain_${plan && plan.created_at_utc}_${idx}_${item}`; }
 // 返回该步骤的进度行（item_qty: 当前/目标；item_gained: 已增加/目标）。无数据时返回 ''。
@@ -909,9 +916,34 @@ function progressHtml(plan, idx, s, prog, small) {
     const pct = target > 0 ? Math.max(0, Math.min(100, cur / target * 100)) : 0;
     return `<div class="prog-line${small ? ' small' : ''}"><span class="prog-txt">${esc(label)} <b>${Number(cur).toLocaleString()}</b> / ${Number(target).toLocaleString()}（${pct.toFixed(0)}%）</span><span class="prog-bar"><span class="prog-fill" style="width:${pct}%"></span></span></div>`;
   };
+  // 计数类条件：当前步骤已完成的次数 / 目标（只有正在执行的步骤有计数）
+  if (prog) {
+    if (u.duration_seconds) {
+      const e = Number(prog.elapsed_seconds || 0), t = Number(u.duration_seconds);
+      const pct = Math.max(0, Math.min(100, e / t * 100));
+      out.push(`<div class="prog-line${small ? ' small' : ''}"><span class="prog-txt">已用时 <b>${fmtDur(Math.round(e))}</b> / ${fmtDur(t)}（${pct.toFixed(0)}%）</span><span class="prog-bar"><span class="prog-fill" style="width:${pct}%"></span></span></div>`);
+    }
+    if (u.action_count) out.push(mk('动作', prog.action_count || 0, u.action_count));
+    if (u.sub_action_count) out.push(mk('子动作', prog.sub_action_count || 0, u.sub_action_count));
+    if (u.kill_count) out.push(mk('击杀', prog.kill_count || 0, u.kill_count));
+    if (u.dungeon_count) out.push(mk('地下城', prog.dungeon_count || 0, u.dungeon_count));
+  }
+  if (u.skill_level && u.skill_level.gte && lastState && lastState.skills) {
+    const sk = lastState.skills[String(u.skill_level.skill).split(':').pop()];
+    if (sk && sk.level != null) out.push(mk(tr(u.skill_level.skill) + ' 等级', sk.level, u.skill_level.gte));
+  }
   if (u.item_qty && u.item_qty.gte != null) {
     const q = bankQty(u.item_qty.item);
     if (q != null) out.push(mk(zid(u.item_qty.item), q, u.item_qty.gte));
+  }
+  if (u.animal_level && u.animal_level.gte) {
+    const a = lastAnimals[u.animal_level.animal];
+    if (a) {
+      const lvl = Number(a.level), tgt = Number(u.animal_level.gte);
+      const pct = tgt > 0 ? Math.max(0, Math.min(100, lvl / tgt * 100)) : 0;
+      const xpTxt = lvl >= tgt ? '' : `，XP ${Math.round(a.xp).toLocaleString()}（距下一级 ${Math.ceil(a.xp_to_next_level)}）`;
+      out.push(`<div class="prog-line${small ? ' small' : ''}"><span class="prog-txt">${esc(zid(u.animal_level.animal))} 等级 <b>${lvl}</b> / ${tgt}（${pct.toFixed(0)}%）${xpTxt}</span><span class="prog-bar"><span class="prog-fill" style="width:${pct}%"></span></span></div>`);
+    }
   }
   if (u.item_gained && u.item_gained.amount) {
     const q = bankQty(u.item_gained.item);
@@ -942,6 +974,7 @@ function fmtUntil(u, mode) {
   }
   if (u.item_gained) parts.push(`净增 ${zid(u.item_gained.item)} +${u.item_gained.amount}`);
   if (u.skill_level) parts.push(`${tr(u.skill_level.skill)} ≥ Lv.${u.skill_level.gte}`);
+  if (u.animal_level) parts.push(`${zid(u.animal_level.animal)} 等级 ≥ ${u.animal_level.gte}`);
   if (u.quest_step_done) parts.push(`任务完成 ${zid(u.quest_step_done.quest)}`);
   if (u.until_exhausted) parts.push('耗尽自动推进');
   if (parts.length > 1 && mode === 'all') parts.unshift('[全部满足]');
@@ -1310,7 +1343,10 @@ async function refreshAll() {
       if (planNeedsBank(plan)) {
         try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; } catch { /* 无仓库数据时不显示进度 */ }
       } else { lastBank = {}; }
-    } else { lastBank = {}; }
+      if (planNeedsAnimals(plan)) {
+        try { const m = await fetchJson('/mastery?skill=Hunting'); const o = {}; ((m.skills && m.skills.Hunting && m.skills.Hunting.animals) || []).forEach(a => { o[a.id] = a; }); lastAnimals = o; } catch { /* 读不到就不显示 */ }
+      } else { lastAnimals = {}; }
+    } else { lastBank = {}; lastAnimals = {}; }
   } catch (e) {
     liveConnected = false;
     srcBadge.className = 'status-tag err';
