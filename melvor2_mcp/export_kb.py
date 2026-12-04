@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from .dashboard import HTML_PATH, KB_HTML_PATH, _kb_docs, _kb_icon_map, _kb_zh
+from .kb_items import build_item_db
 from .plan_validator import (
     DATA_DIR,
     KNOWLEDGE_DIR,
@@ -76,7 +77,7 @@ def build_corpus() -> dict[str, list[dict]]:
 def build_html() -> str:
     docs = _kb_docs()
     texts = {d["id"]: (KNOWLEDGE_DIR / (d["id"] + ".md")).read_text(encoding="utf-8") for d in docs}
-    data = {"docs": docs, "texts": texts, "zh": _kb_zh(), "icons": _kb_icon_map(), "corpus": build_corpus()}
+    data = {"docs": docs, "texts": texts, "zh": _kb_zh(), "icons": _kb_icon_map(), "corpus": build_corpus(), "itemdb": build_item_db()}
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = KB_HTML_PATH.read_text(encoding="utf-8")
     return html.replace("<script>\nconst $ =", "<script>window.KB_DATA = " + blob + ";</script>\n<script>\nconst $ =", 1)

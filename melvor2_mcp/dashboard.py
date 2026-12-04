@@ -228,6 +228,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.send_header("Cache-Control", "public, max-age=86400")
                     self.end_headers()
                     self.wfile.write(data)
+            elif path == "/kb/itemdb":
+                from .kb_items import build_item_db
+                self._send_json(build_item_db())
             elif path == "/kb/zh":
                 self._send_json(_kb_zh())
             elif path == "/kb/doc":

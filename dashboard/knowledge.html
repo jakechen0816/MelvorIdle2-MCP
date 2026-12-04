@@ -48,6 +48,10 @@
   mark { background:var(--hit); color:inherit; padding:0 1px; border-radius:2px; }
   .sres h2 { font-size:16px; margin:20px 0 6px; }
   img.ico { width:24px; height:24px; object-fit:contain; vertical-align:middle; margin-right:5px; image-rendering:auto; }
+  a.il { color:inherit; text-decoration:none; border-bottom:1px dotted var(--brass); cursor:pointer; }
+  a.il:hover { color:var(--brass); }
+  .doc .meta span { margin-right:14px; }
+  .doc .more { color:var(--muted); font-size:12px; padding:4px 2px; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
   #menuBtn { display:none; }
   #navMask { display:none; }
@@ -133,6 +137,7 @@ const api = {
   },
   async icons() { return KBD ? (KBD.icons || {}) : await (await fetch('/kb/iconmap')).json().catch(() => ({})); },
   async zh() { return KBD ? KBD.zh : await (await fetch('/kb/zh')).json(); },
+  async itemdb() { return KBD ? (KBD.itemdb || { items: {}, names: {} }) : await (await fetch('/kb/itemdb')).json().catch(() => ({ items: {}, names: {} })); },
   async search(q, kind) {
     if (!KBD) return await (await fetch('/kb/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : ''))).json();
     const ql = q.toLowerCase(), res = {}, want = kind ? KIND_SEC[kind] : null;
@@ -145,7 +150,7 @@ const api = {
   }
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let DOCS = [], CUR = null, RAWDOC = '', ZH = {}, ICONS = {};
+let DOCS = [], CUR = null, RAWDOC = '', ZH = {}, ICONS = {}, ITEMDB = { items: {}, names: {} };
 const ICON_BASE = window.KB_DATA ? 'icons/' : '/kb/icons/';
 
 // ---- 极简 Markdown 渲染（标题 / 引用 / 列表 / 表格 / 代码 / 粗体 / 行内代码 / 分隔线）----
@@ -249,8 +254,10 @@ function tokenHtml(tok, zhOn, withIcon) {
   const name = m[2].trim();
   const z = zhOn ? zhOf(name) : null;
   const ic = withIcon ? nameIcon(name) : '';
-  if (!z && !ic) return null;
-  return esc(m[1] || '') + ic + esc(name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '') + esc(m[3] || '');
+  const iid = ITEMDB.names[name.toLowerCase()];
+  if (!z && !ic && !iid) return null;
+  const core = ic + esc(name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '');
+  return esc(m[1] || '') + (iid ? '<a class="il" href="#item/' + esc(iid) + '">' + core + '</a>' : core) + esc(m[3] || '');
 }
 function applyZh() {
   const root = $('doc');
@@ -265,6 +272,7 @@ function applyZh() {
     const z = zhOf(id.split(':').pop());
     if (z) c.insertAdjacentHTML('afterend', '<span class="zh">（' + esc(z) + '）</span>');
   });
+  linkCodes(root);
   // 2) 表格 / 列表里的英文名称（材料、产物等，支持逗号列表）：补图标和中文
   root.querySelectorAll('td, li').forEach(el => {
     const withIcon = true;
@@ -323,6 +331,72 @@ function filterDoc() {
   }
 }
 
+// ---- 物品链接 / 物品详情页 ----
+function linkCodes(root) {
+  root.querySelectorAll('code').forEach(c => {
+    if (c.closest('pre') || c.closest('a.il')) return;
+    const id = c.textContent.trim();
+    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) return;
+    const s = id.split(':').pop();
+    if (!ITEMDB.items[s]) return;
+    const a = document.createElement('a'); a.className = 'il'; a.href = '#item/' + s;
+    c.replaceWith(a); a.appendChild(c);
+  });
+}
+const itemName = s => { const it = ITEMDB.items[s]; return it ? it.name : s; };
+function itemLink(s, qty) {
+  const it = ITEMDB.items[s];
+  const nm = it ? it.name : s, z = zhOf(nm) || (it && it.zh);
+  const inner = iconImg(s) + esc(nm) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '');
+  return (qty != null ? esc(qty) + '× ' : '') + (it ? '<a class="il" href="#item/' + esc(s) + '">' + inner + '</a>' : inner);
+}
+function objName(n) { const z = zhOf(n); return esc(n) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : ''); }
+function relTable(rows, kind) {
+  const LIM = 40, shown = rows.slice(0, LIM);
+  const head = kind === 'src' ? ['来源', '技能', '数量', '所需材料'] : ['用于', '技能', '数量', '产出'];
+  const body = shown.map(r => {
+    const sk = r.sk ? esc(zhOf(r.sk) || r.sk) + (r.lv != null ? ' Lv.' + r.lv : '') : '';
+    let qp = r.q != null ? esc(r.q) : '';
+    if (r.p != null && r.p < 1) qp += (qp ? ' · ' : '') + (r.p * 100).toFixed(r.p < 0.1 ? 2 : 1).replace(/\.?0+$/, '') + '%';
+    if (r.w != null) qp += (qp ? ' · ' : '') + '权重 ' + esc(r.w);
+    const last = kind === 'src' ? (r.need || []).map(([i, q]) => itemLink(i, q)).join('，') : (r.to || []).map(i => itemLink(i)).join('，');
+    return '<tr><td>' + objName(r.n) + '</td><td>' + sk + '</td><td>' + qp + '</td><td>' + last + '</td></tr>';
+  }).join('');
+  return '<div class="twrap"><table><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+    (rows.length > LIM ? '<div class="more">…另有 ' + (rows.length - LIM) + ' 条未显示（可用上方搜索查找）</div>' : '');
+}
+function groupBy(rows) { const g = {}; rows.forEach(r => (g[r.tz] = g[r.tz] || []).push(r)); return g; }
+function openItem(short, push) {
+  const it = ITEMDB.items[short];
+  CUR = 'item/' + short;
+  document.body.classList.remove('navopen');
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('on'));
+  $('bar').style.display = 'none';
+  if (!it) { $('doc').innerHTML = '<div class="empty">找不到物品：' + esc(short) + '</div>'; return; }
+  const z = zhOf(it.name) || it.zh;
+  let h = '<h1>' + iconImg(short) + esc(it.name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '') + '</h1>';
+  const meta = ['ID：<code>' + esc(it.id) + '</code>'];
+  if (it.sell != null) meta.push('售价：' + esc(it.sell) + ' 金币');
+  if (it.eq) meta.push('装备栏：' + esc(it.eq));
+  if (it.req && it.req.length) meta.push('穿戴需求：' + esc(it.req.join('，')));
+  if (it.caps && it.caps.length) meta.push('类型：' + esc(it.caps.join(' / ')));
+  h += '<blockquote class="meta">' + meta.map(m => '<span>' + m + '</span>').join('') + '</blockquote>';
+  const sec = (title, rows, kind) => {
+    if (!rows.length) return '<h2>' + title + '</h2><p class="muted">暂无数据</p>';
+    return '<h2>' + title + '（' + rows.length + '）</h2>' + Object.entries(groupBy(rows)).map(([k, rs]) => '<h3>' + esc(k) + '（' + rs.length + '）</h3>' + relTable(rs, kind)).join('');
+  };
+  h += sec('获取方式', it.src || [], 'src') + sec('用途', it.use || [], 'use');
+  $('doc').innerHTML = h;
+  window.scrollTo(0, 0);
+}
+function route() {
+  const h = decodeURIComponent((location.hash || '').slice(1));
+  const m = h.match(/^item\/(.+)$/);
+  if (m) return openItem(m[1]);
+  if (DOCS.some(d => d.id === h) && h !== CUR) return openDoc(h, false);
+}
+window.addEventListener('hashchange', route);
+
 // ---- 全局搜索 ----
 const COL_ZH = { id: 'ID', name: '英文名', name_zh: '中文名', sells_for: '售价', capabilities: '能力', equip_type: '装备类型', equip_reqs: '装备需求', toolbelt_slot: '工具带槽位', category: '分类', prereq_quests: '前置任务', rewards: '奖励', step_count: '步骤数', price: '价格', requirements: '需求', level: '等级', hp: '生命', max_hit: '最大伤害', drops: '掉落' };
 const SEC_ZH = { items: '物品', quests: '任务', shop: '商店', enemies: '敌人', astrology: '占星', agility: '灵巧', recipes: '配方', astrology_nodes: '占星节点', agility_courses: '灵巧赛道' };
@@ -352,6 +426,8 @@ async function globalSearch(ev) {
   document.querySelectorAll('#doc .sres td:first-child').forEach(td => {
     if (td.dataset.ic) return; const id = td.textContent.trim();
     if (/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) { const h = iconImg(id.split(':').pop()); if (h) { td.dataset.ic = '1'; td.insertAdjacentHTML('afterbegin', h); } }
+    const sid = id.split(':').pop();
+    if (/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id) && ITEMDB.items[sid] && !td.querySelector('a.il')) td.innerHTML = '<a class="il" href="#item/' + sid + '">' + td.innerHTML + '</a>';
   });
   window.scrollTo(0, 0);
   return false;
@@ -360,9 +436,10 @@ async function globalSearch(ev) {
 (async () => {
   try { ICONS = await api.icons(); } catch (e) { ICONS = {}; }
   try { ZH = await api.zh(); } catch (e) { ZH = {}; }
+  try { ITEMDB = await api.itemdb(); } catch (e) { /* keep empty */ }
   try { await loadList(); } catch (e) { $('doc').innerHTML = '<div class="empty">无法载入文档列表：' + esc(e.message) + '（请通过 http://127.0.0.1:17818/kb 打开）</div>'; return; }
   const h = decodeURIComponent((location.hash || '').slice(1));
-  await openDoc(DOCS.some(d => d.id === h) ? h : (DOCS[0] && DOCS[0].id), false);
+  if (/^item\//.test(h)) openItem(h.slice(5)); else await openDoc(DOCS.some(d => d.id === h) ? h : (DOCS[0] && DOCS[0].id), false);
   const qp = new URLSearchParams(location.search);
   if (qp.get('q')) { $('gq').value = qp.get('q'); $('gk').value = qp.get('kind') || ''; await globalSearch({ preventDefault() {} }); }
 })();
