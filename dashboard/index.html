@@ -1058,6 +1058,10 @@ async function planCmd(act, body) {
 function clearPlan() {
   const active = lastPlan && ['running', 'paused', 'pending_start'].includes(lastPlan.status);
   if (!confirm(active ? '清除"已完成记录"吗？（正在执行的计划不受影响，会继续运行）' : '清除已结束的计划记录吗？（会删除 melvor2_plan.json）')) return;
+  if (active && lastPlan.plan) {
+    // 计划仍在运行：把已走过的步骤从列表里隐藏（仅本页面记住，换计划后自动失效）
+    localStorage.setItem('m2_hide_before_' + lastPlan.created_at_utc, String(lastPlan.current_index || 0));
+  }
   planCmd('clear');
 }
 
@@ -1299,6 +1303,7 @@ function renderPlan() {
 
   // Timeline rows + counts
   let cntUp = 0, cntDone = 0;
+  const hideBefore = Number(localStorage.getItem('m2_hide_before_' + pState.created_at_utc) || 0);
   const rows = [];
   steps.forEach((s, i) => {
     const h = histMap[i];
@@ -1315,6 +1320,7 @@ function renderPlan() {
       stText = status === 'paused' ? '已暂停' : '执行中';
     }
 
+    if ((cls === 'done' || cls === 'failed') && i < hideBefore) return;
     if (cls === 'done' || cls === 'failed') cntDone++;
     else cntUp++;
 
@@ -1342,7 +1348,7 @@ function renderPlan() {
     `);
   });
 
-  document.getElementById('cntAll').textContent = String(steps.length);
+  document.getElementById('cntAll').textContent = String(cntUp + cntDone);
   document.getElementById('cntUp').textContent = String(cntUp);
   document.getElementById('cntDone').textContent = String(cntDone);
   listEl.innerHTML = rows.length ? rows.join('') : '<div class="empty-box">当前筛选条件下无步骤。</div>';
