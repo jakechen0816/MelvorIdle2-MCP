@@ -337,7 +337,7 @@ namespace Melvor2Bridge
 
         /// <summary>
         /// Remove a not-yet-started step from the active plan. body: {"index": N} (0-based).
-        /// Steps that already ran, or the one running right now, cannot be removed (use skip).
+        /// Steps that already ran cannot be removed; removing the running step stops its action and moves on.
         /// </summary>
         public static string HandleRemoveStep(string body)
         {
@@ -358,10 +358,30 @@ namespace Melvor2Bridge
                 if (_state.Plan?.Steps == null || (st != "running" && st != "paused" && st != "pending_start"))
                     return Fail("no active plan");
                 if (index < 0 || index >= _state.Plan.Steps.Count) return Fail("step index out of range");
-                bool notStarted = st == "pending_start" ? index >= _state.CurrentIndex : index > _state.CurrentIndex;
-                if (!notStarted) return Fail("only steps that have not started can be removed (use skip for the running step)");
-                if (_state.Plan.Steps.Count <= 1) return Fail("cannot remove the only step");
+                if (index < _state.CurrentIndex) return Fail("steps that already ran cannot be removed");
                 var removed = _state.Plan.Steps[index];
+                if (index == _state.CurrentIndex && st != "pending_start")
+                {
+                    // Removing the step that is running right now: stop its game action, drop the step,
+                    // and let the scheduler start whatever slid into this position (or finish the plan).
+                    try
+                    {
+                        using var empty = JsonDocument.Parse("{}");
+                        GameOperations.ExecuteOp("stop_action", empty.RootElement);
+                    }
+                    catch (Exception e) { Bridge.Log("HandleRemoveStep: stop_action failed: " + e.Message); }
+                    _state.Plan.Steps.RemoveAt(index);
+                    ResetStepRuntime();
+                    if (_state.CurrentIndex >= _state.Plan.Steps.Count)
+                    {
+                        _state.Status = "completed";
+                        _state.StatusReason = "all_steps_finished";
+                    }
+                    PersistStateLocked();
+                    Bridge.Log("Running plan step removed by user: #" + index + " " + (removed?.Label ?? removed?.Op));
+                    return HandleStatus();
+                }
+                if (index == _state.CurrentIndex && _state.Plan.Steps.Count <= 1) return Fail("cannot remove the only step");
                 _state.Plan.Steps.RemoveAt(index);
                 PersistStateLocked();
                 Bridge.Log("Plan step removed by user: #" + index + " " + (removed?.Label ?? removed?.Op));

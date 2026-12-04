@@ -769,6 +769,7 @@
         <div class="spot-top">
           <span class="spot-kicker" id="curKicker">正在执行</span>
           <span class="num muted" style="font-size:11.5px" id="curIndexTag">#00</span>
+          <button class="t-del" id="btnDelCur" style="margin:0 0 0 10px" onclick="removeStep(lastPlan.current_index)" title="删除当前步骤：停止当前动作，并开始下一步">删除此步</button>
         </div>
         <div class="spot-title" id="curLabel">—</div>
         <div class="spot-conds" id="curConds">—</div>
@@ -1070,7 +1071,8 @@ function clearPlan() {
 function removeStep(i) {
   const st = lastPlan && lastPlan.plan && lastPlan.plan.steps && lastPlan.plan.steps[i];
   if (!st) return;
-  if (!confirm('从计划中删除第 ' + (i + 1) + ' 步吗？\n' + (st.label || st.op) + '\n（只影响还没开始的步骤，不会影响正在执行的动作）')) return;
+  const running = lastPlan.current_index === i && ['running', 'paused'].includes(lastPlan.status);
+  if (!confirm('从计划中删除第 ' + (i + 1) + ' 步吗？\n' + (st.label || st.op) + '\n' + (running ? '这一步正在执行：会立即停止当前游戏动作，并开始下一步。' : '（这一步还没开始，不影响正在执行的动作）'))) return;
   planCmd('remove_step', { index: i });
 }
 
@@ -1353,7 +1355,7 @@ function renderPlan() {
           </div>
           ${(cls !== 'done' && cls !== 'failed' && cls !== 'running') ? progressHtml(pState.plan, i, s, i === curIdx ? (pState.current_step_progress || {}) : null, true) : ''}
         </div>
-        <div class="t-state">${esc(stText)}${(cls === 'pending' && ['running', 'paused', 'pending_start'].includes(status) && steps.length > 1) ? `<button class="t-del" onclick="removeStep(${i})" title="从计划中删除这一步">删除</button>` : ''}</div>
+        <div class="t-state">${esc(stText)}${(cls === 'pending' && ['running', 'paused', 'pending_start'].includes(status)) ? `<button class="t-del" onclick="removeStep(${i})" title="从计划中删除这一步">删除</button>` : ''}</div>
       </div>
     `);
   });
