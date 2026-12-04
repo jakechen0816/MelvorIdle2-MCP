@@ -54,7 +54,7 @@
 <body>
 <header>
   <h1>Melvor Idle 2 · 知识库</h1>
-  <a href="/">← 返回调度面板</a>
+  <a href="/" id="backLink">← 返回调度面板</a>
   <span class="grow"></span>
   <form class="sbox" onsubmit="return globalSearch(event)">
     <input type="text" id="gq" placeholder="搜索物品 / 任务 / 商店 / 敌人（中英文均可）" autocomplete="off">
@@ -78,6 +78,28 @@
 </div>
 <script>
 const $ = id => document.getElementById(id);
+// ---- 数据接口：在线（独立面板 /kb）或离线单文件（window.KB_DATA 内嵌数据，无需任何服务）----
+const KBD = window.KB_DATA || null;
+if (KBD) document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('backLink'); if (b) b.style.display = 'none'; });
+const KIND_SEC = { item: 'items', quest: 'quests', shop: 'shop', enemy: 'enemies', astrology: 'astrology_nodes', agility: 'agility_courses' };
+const api = {
+  async list() { return KBD ? KBD.docs : (await (await fetch('/kb/list')).json()).docs || []; },
+  async doc(id) {
+    if (KBD) return Object.prototype.hasOwnProperty.call(KBD.texts, id) ? KBD.texts[id] : null;
+    const r = await fetch('/kb/doc?name=' + encodeURIComponent(id)); return r.ok ? await r.text() : null;
+  },
+  async zh() { return KBD ? KBD.zh : await (await fetch('/kb/zh')).json(); },
+  async search(q, kind) {
+    if (!KBD) return await (await fetch('/kb/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : ''))).json();
+    const ql = q.toLowerCase(), res = {}, want = kind ? KIND_SEC[kind] : null;
+    for (const sec of Object.keys(KBD.corpus)) {
+      if (want && sec !== want) continue;
+      const hits = KBD.corpus[sec].filter(e => e.h.includes(ql)).slice(0, 40).map(e => e.r);
+      if (hits.length) res[sec] = hits;
+    }
+    return { query: q, results: res };
+  }
+};
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let DOCS = [], CUR = null, RAWDOC = '', ZH = {};
 
@@ -150,7 +172,7 @@ function navTitle(d) {
   return z ? d.title + '（' + z + '）' : d.title;
 }
 async function loadList() {
-  const r = await fetch('/kb/list'); DOCS = (await r.json()).docs || [];
+  DOCS = await api.list();
   const groups = {};
   DOCS.forEach(d => (groups[d.group] = groups[d.group] || []).push(d));
   $('nav').innerHTML = Object.keys(groups).map(g => '<h4>' + esc(g) + '</h4>' +
@@ -160,9 +182,9 @@ async function openDoc(id, push = true) {
   CUR = id;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.id === id));
   $('doc').innerHTML = '<div class="empty">正在载入……</div>';
-  const r = await fetch('/kb/doc?name=' + encodeURIComponent(id));
-  if (!r.ok) { $('doc').innerHTML = '<div class="empty">文档不存在</div>'; return; }
-  RAWDOC = await r.text();
+  const txt = await api.doc(id);
+  if (txt == null) { $('doc').innerHTML = '<div class="empty">文档不存在</div>'; return; }
+  RAWDOC = txt;
   $('doc').innerHTML = renderMd(RAWDOC);
   applyZh();
   $('bar').style.display = 'flex'; $('fq').value = ''; $('fcnt').textContent = '';
@@ -228,7 +250,7 @@ function filterDoc() {
 
 // ---- 全局搜索 ----
 const COL_ZH = { id: 'ID', name: '英文名', name_zh: '中文名', sells_for: '售价', capabilities: '能力', equip_type: '装备类型', equip_reqs: '装备需求', toolbelt_slot: '工具带槽位', category: '分类', prereq_quests: '前置任务', rewards: '奖励', step_count: '步骤数', price: '价格', requirements: '需求', level: '等级', hp: '生命', max_hit: '最大伤害', drops: '掉落' };
-const SEC_ZH = { items: '物品', quests: '任务', shop: '商店', enemies: '敌人', astrology: '占星', agility: '灵巧', recipes: '配方' };
+const SEC_ZH = { items: '物品', quests: '任务', shop: '商店', enemies: '敌人', astrology: '占星', agility: '灵巧', recipes: '配方', astrology_nodes: '占星节点', agility_courses: '灵巧赛道' };
 function cell(v) {
   if (v == null) return '';
   if (typeof v === 'object') return esc(JSON.stringify(v));
@@ -241,8 +263,7 @@ async function globalSearch(ev) {
   document.querySelectorAll('nav a').forEach(a => a.classList.remove('on'));
   $('bar').style.display = 'none';
   $('doc').innerHTML = '<div class="empty">搜索中……</div>';
-  const r = await fetch('/kb/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : ''));
-  const d = await r.json();
+  const d = await api.search(q, kind);
   if (d.error) { $('doc').innerHTML = '<div class="empty">' + esc(d.error) + '</div>'; return false; }
   const res = d.results || d;
   const keys = Object.keys(res).filter(k => Array.isArray(res[k]) && res[k].length);
@@ -257,7 +278,7 @@ async function globalSearch(ev) {
 }
 
 (async () => {
-  try { ZH = await (await fetch('/kb/zh')).json(); } catch (e) { ZH = {}; }
+  try { ZH = await api.zh(); } catch (e) { ZH = {}; }
   try { await loadList(); } catch (e) { $('doc').innerHTML = '<div class="empty">无法载入文档列表：' + esc(e.message) + '（请通过 http://127.0.0.1:17818/kb 打开）</div>'; return; }
   const h = decodeURIComponent((location.hash || '').slice(1));
   await openDoc(DOCS.some(d => d.id === h) ? h : (DOCS[0] && DOCS[0].id), false);
