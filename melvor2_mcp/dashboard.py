@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from functools import lru_cache
 import os
 import socket
 import urllib.error
@@ -163,15 +164,69 @@ def _kb_docs() -> list[dict]:
     return docs
 
 
-def _kb_zh() -> dict:
-    """English -> Chinese name map shared with the dashboard (the `const ZH = {...};` line)."""
+_ZH_EXTRA = {
+    "Triangle": "三角克制", "Element": "元素克制", "CombatAreas": "普通战斗区域", "Dungeons": "地下城",
+    "Slayer": "屠戮", "Melee": "近战", "Ranged": "远程", "Magic": "魔法",
+}
+
+
+def _po_zh() -> dict:
+    """English -> Chinese from the game's own zh_CN.po (short, single-line msgids only)."""
+    p = KNOWLEDGE_DIR / "data" / "zh_CN.po"
+    out: dict[str, str] = {}
+    if not p.is_file():
+        return out
+    try:
+        mid = mstr = None
+        cur = None
+
+        def flush() -> None:
+            if mid and mstr and mid != mstr and len(mid) <= 48 and "%" not in mid and "{" not in mid \
+                    and "\n" not in mid and ". " not in mid and "[" not in mid:
+                out.setdefault(mid, mstr)
+
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if line.startswith("msgid "):
+                flush()
+                mid, mstr, cur = json.loads(line[6:]), None, "id"
+            elif line.startswith("msgstr "):
+                mstr, cur = json.loads(line[7:]), "str"
+            elif line.startswith('"'):
+                v = json.loads(line)
+                if cur == "id" and mid is not None:
+                    mid += v
+                elif cur == "str" and mstr is not None:
+                    mstr += v
+            elif not line.strip():
+                flush()
+                mid = mstr = cur = None
+        flush()
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+@lru_cache(maxsize=1)
+def _kb_zh_cached() -> dict:
+    zh = _po_zh()
+    for k in list(zh):
+        nk = k.replace(" ", "")
+        if nk != k:
+            zh.setdefault(nk, zh[k])
     try:
         for line in HTML_PATH.read_text(encoding="utf-8").splitlines():
             if line.startswith("const ZH = "):
-                return json.loads(line[len("const ZH = "):].rstrip().rstrip(";"))
+                zh.update(json.loads(line[len("const ZH = "):].rstrip().rstrip(";")))
+                break
     except Exception:  # noqa: BLE001
         pass
-    return {}
+    zh.update(_ZH_EXTRA)
+    return zh
+
+
+def _kb_zh() -> dict:
+    """English -> Chinese name map: game .po (base) < dashboard ZH < manual extras."""
+    return _kb_zh_cached()
 
 
 def _kb_icon_map() -> dict:

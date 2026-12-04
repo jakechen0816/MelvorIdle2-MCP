@@ -81,10 +81,10 @@
     table, thead, tbody, tr, th, td { display:block; }
     thead { display:none; }
     tr { margin:0 0 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:hidden; }
-    td { display:flex; gap:10px; border-bottom:1px solid var(--line); padding:4px 10px; min-width:0; overflow-wrap:anywhere; }
+    td { display:block; position:relative; border-bottom:1px solid var(--line); padding:4px 10px 4px calc(4.8em + 22px); min-width:0; overflow-wrap:anywhere; min-height:1.8em; }
     td:last-child { border-bottom:0; }
-    td::before { content:attr(data-label); flex:0 0 4.8em; color:var(--muted); font-size:12px; padding-top:1px; }
-    td:first-child { background:var(--soft); font-weight:600; display:block; }
+    td::before { content:attr(data-label); position:absolute; left:10px; top:5px; width:4.8em; color:var(--muted); font-size:12px; }
+    td:first-child { background:var(--soft); font-weight:600; padding-left:10px; }
     td:first-child::before { display:none; }
     td:empty { display:none; }
     .doc code { overflow-wrap:break-word; font-size:12px; }
@@ -248,16 +248,27 @@ const zhOf = k => { const v = ZH[k] || ZH[k.replace(/\s+/g, '')]; return v && v 
 const NAME_COLS = ['名称', 'Name', '英文名', '名字'];
 function nameIcon(name) { return iconImg('~' + name); }
 // 把 "9× Raw Chicken (20%)" 这类词条渲染成：9× [图标] Raw Chicken（生鸡肉） (20%)
+const MOD_ZH = { PercentXPGained: '经验加成', PercentXpGained: '经验加成', GlobalPercentXpGained: '全局经验加成', DoublingChance: '双倍产出几率', PreservationChance: '材料保留几率', FlatProductQuantity: '产出数量', PercentInterval: '动作间隔', PercentDamageTaken: '受到伤害', FlatTrappingSuccessChance: '捕获成功率', IncreasedProductChance: '额外产出几率', FlatCombatStatValue: '战斗属性（固定）', PercentCombatStatValue: '战斗属性（百分比）', RunePreservationChance: '符文保留几率', AvoidanceChance: '闪避几率', PercentMaxHit: '最大伤害', FlatProtectionRating: '防护值', StunAvoidanceChance: '眩晕规避', PercentStunInterval: '眩晕间隔', PercentPerception: '感知', PercentIncreaseRockBreakChance: '岩石破碎几率', ImmunityFrom: '免疫', FlatRuneCost: '符文消耗', PercentKnowledge: '知识获取', PercentAccuracyRating: '命中率', MinHitBasedOnMaxHit: '最小伤害（按最大伤害）', MaxHitCombatTriangle: '最大伤害（三角）', ResistanceCombatTriangle: '抗性（三角）', FlatStealth: '潜行', FlatProficiency: '熟练度', FlatPowerRating: '战力', FlatCriticalHitChance: '暴击率', CostPreservationChance: '花费保留几率', AmmoPreservationChance: '弹药保留几率', PercentRewardCurrency: '奖励货币', PercentIngredientCost: '材料消耗' };
+function modZh(name) {
+  const m = name.match(/^([A-Z][A-Za-z]+)\.([A-Z][A-Za-z]+)$/);
+  if (!m || !MOD_ZH[m[2]]) return null;
+  const pre = { Combat: '战斗', Global: '', Slayer: '屠戮' }[m[1]];
+  return ((pre != null ? pre : (zhOf(m[1]) || m[1])) + ' ' + MOD_ZH[m[2]]).trim();
+}
 function tokenHtml(tok, zhOn, withIcon) {
   const m = tok.match(/^(\s*\d+[×x]\s*)?(.+?)(\s*\([\d.]+%\))?\s*$/);
   if (!m) return null;
-  const name = m[2].trim();
+  let name = m[2].trim(), sfx = '';
+  const ms = name.match(/^(.*?)(\s+[+-]\d[\d.]*%?)$/);
+  if (ms) { name = ms[1]; sfx = ms[2]; }
+  const mod = zhOn ? modZh(name) : null;
+  if (mod) return esc(m[1] || '') + esc(name) + '<span class="zh">（' + esc(mod) + '）</span>' + esc(sfx) + esc(m[3] || '');
   const z = zhOn ? zhOf(name) : null;
   const ic = withIcon ? nameIcon(name) : '';
   const iid = ITEMDB.names[name.toLowerCase()];
   if (!z && !ic && !iid) return null;
   const core = ic + esc(name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '');
-  return esc(m[1] || '') + (iid ? '<a class="il" href="#item/' + esc(iid) + '">' + core + '</a>' : core) + esc(m[3] || '');
+  return esc(m[1] || '') + (iid ? '<a class="il" href="#item/' + esc(iid) + '">' + core + '</a>' : core) + esc(sfx) + esc(m[3] || '');
 }
 function applyZh() {
   const root = $('doc');
@@ -268,7 +279,7 @@ function applyZh() {
   if (zhOn) root.querySelectorAll('code').forEach(c => {
     if (c.closest('pre')) return;
     const id = c.textContent.trim();
-    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) return;
+    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id) && !/^[A-Z][A-Za-z0-9_]+$/.test(id)) return;
     const z = zhOf(id.split(':').pop());
     if (z) c.insertAdjacentHTML('afterend', '<span class="zh">（' + esc(z) + '）</span>');
   });
