@@ -1070,9 +1070,7 @@ function clearPlan() {
 function removeStep(i) {
   const st = lastPlan && lastPlan.plan && lastPlan.plan.steps && lastPlan.plan.steps[i];
   if (!st) return;
-  if (!confirm('从计划中删除第 ' + (i + 1) + ' 步吗？
-' + (st.label || st.op) + '
-（只影响还没开始的步骤，不会影响正在执行的动作）')) return;
+  if (!confirm('从计划中删除第 ' + (i + 1) + ' 步吗？\n' + (st.label || st.op) + '\n（只影响还没开始的步骤，不会影响正在执行的动作）')) return;
   planCmd('remove_step', { index: i });
 }
 
