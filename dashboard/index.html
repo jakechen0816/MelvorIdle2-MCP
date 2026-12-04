@@ -152,6 +152,16 @@
   }
   .chk-inline input { accent-color: var(--brass); margin: 0; }
 
+  .chk-inline select {
+    font-family: var(--sans);
+    font-size: 12px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    padding: 3px 6px;
+    cursor: pointer;
+  }
   button {
     font-family: var(--sans);
     font-size: 12px;
@@ -668,7 +678,12 @@
       <span id="sourceBadge" class="status-tag"><span class="led"></span>连接中</span>
       <span id="healthBadge" class="status-tag" style="cursor:pointer" onclick="switchInspector('health')" title="切换至 EA 兼容诊断页签"><span class="led"></span>EA 检查</span>
       <label class="chk-inline">
-        <input id="autoRefresh" type="checkbox" checked />自动轮询 2s
+        <input id="autoRefresh" type="checkbox" checked />自动轮询
+        <select id="pollSec" title="轮询间隔" onchange="setPollInterval(this.value)">
+          <option value="1">1 秒</option>
+          <option value="2">2 秒</option>
+          <option value="5">5 秒</option>
+        </select>
       </label>
       <button onclick="refreshAll()">刷新</button>
       <button id="themeBtn" onclick="toggleTheme()">暗墨主题</button>
@@ -1297,10 +1312,24 @@ async function refreshAll() {
   renderPlan();
 }
 
-refreshAll();
-setInterval(() => {
-  if (document.getElementById('autoRefresh').checked) refreshAll();
-}, 2000);
+// 轮询间隔：可选 1 / 2 / 5 秒，记在浏览器本地；上一次刷新结束后再排下一次，避免请求堆叠
+let pollSec = 2;
+try { const v = Number(localStorage.getItem('m2_poll_sec')); if ([1, 2, 5].includes(v)) pollSec = v; } catch (e) { /* 忽略 */ }
+document.getElementById('pollSec').value = String(pollSec);
+function setPollInterval(v) {
+  const n = Number(v);
+  if (![1, 2, 5].includes(n)) return;
+  pollSec = n;
+  try { localStorage.setItem('m2_poll_sec', String(n)); } catch (e) { /* 忽略 */ }
+}
+async function pollLoop() {
+  try {
+    if (document.getElementById('autoRefresh').checked) await refreshAll();
+  } finally {
+    setTimeout(pollLoop, pollSec * 1000);
+  }
+}
+refreshAll().then(() => setTimeout(pollLoop, pollSec * 1000));
 </script>
 </body>
 </html>
