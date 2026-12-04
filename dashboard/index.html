@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Melvor Idle 2 - MCP</title>
 <style>
   :root, [data-theme="light"] {
@@ -276,7 +276,7 @@
     align-items: start;
   }
   @media (max-width: 980px) {
-    .workspace { grid-template-columns: 1fr; }
+    .workspace { grid-template-columns: minmax(0, 1fr); }
   }
 
   /* Section Sheet */
@@ -666,6 +666,39 @@
     gap: 8px;
     font-size: 11.5px;
     color: var(--ink-3);
+  }
+  /* ---- Mobile (iPhone) ---- */
+  html { -webkit-text-size-adjust: 100%; }
+  .sheet, .workspace > * { min-width: 0; }
+  .tab-pane { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  @media (max-width: 720px) {
+    body { font-size: 14px; }
+    .page { padding: 0 max(12px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+    .masthead { flex-wrap: wrap; gap: 8px; padding: 12px 0 10px; }
+    .mast-tools { flex-wrap: wrap; gap: 6px; }
+    .ledger-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ledger-cell { padding: 10px 12px; }
+    .ledger-cell:nth-child(2n) { border-right: none; }
+    .ledger-v { font-size: 15px; }
+    .sheet-head { padding: 14px 12px 10px; }
+    .sheet-title { font-size: 16px; }
+    .controls button, .mast-tools button { min-height: 40px; padding-left: 12px; padding-right: 12px; }
+    .progress-band { padding: 10px 12px; }
+    .spotlight { padding-left: 12px; padding-right: 12px; }
+    .spot-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spot-conds, .t-detail, .t-cond, .t-label { overflow-wrap: anywhere; }
+    .tabs-bar { padding: 0 12px; gap: 16px; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+    .utab { padding-top: 12px; padding-bottom: 12px; flex: none; }
+    .timeline { max-height: none; }
+    .t-row { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; padding: 11px 12px; }
+    .t-del { min-width: 36px; min-height: 36px; }
+    .subsys-grid { grid-template-columns: 1fr; }
+    .skill-table th, .skill-table td { padding-left: 8px; padding-right: 8px; }
+    .health-pre { max-height: 280px; }
+    .prog-line { flex-wrap: wrap; gap: 4px 10px; }
+    .prog-line .prog-txt { white-space: normal; }
+    .prog-bar { flex: 1 0 100%; min-width: 0; }
+    footer { flex-direction: column; }
   }
 </style>
 </head>
