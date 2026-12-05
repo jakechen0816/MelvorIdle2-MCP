@@ -36,16 +36,19 @@ def main() -> int:
     data = json.loads((HERE / "data" / "MelvorBase.json").read_text(encoding="utf-8"))
     # Id -> asset path, for every object that carries an Assets/ icon
     wanted: dict[str, str] = {}
+    bg_ids: set[str] = set()
     prio = ["Item"]
     types = prio + [t for t in data["Objects"] if t not in prio]
     for t in types:
         for obj in data["Objects"][t]:
             if not isinstance(obj, dict) or "Id" not in obj:
                 continue
-            for key in ("Icon", "Media", "Image", "Sprite"):
+            for key in ("Icon", "Media", "Image", "Sprite", "CoverBackground"):
                 v = obj.get(key)
                 if isinstance(v, str) and v.startswith("res://Assets/") and v.lower().endswith(".png") and "missing_artwork" not in v:
                     wanted.setdefault(obj["Id"], v)
+                    if key == "CoverBackground":
+                        bg_ids.add(obj["Id"])
                     break
     print(f"{len(wanted)} objects with icons")
 
@@ -95,6 +98,8 @@ def main() -> int:
             short = it["id"].split(":")[-1]
             if short in mapping and it.get("name"):
                 mapping.setdefault("~" + it["name"], mapping[short])
+    # wide cover backgrounds (combat areas / dungeons): the viewer renders these as thumbnails
+    mapping["__bg"] = sorted({mapping[i] for i in bg_ids if i in mapping})
     (HERE / "data" / "icon_map.json").write_text(json.dumps(mapping, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total = sum(p.stat().st_size for p in out_dir.glob("*.webp"))
     print(f"{len(saved)} icon files, {total / 1e6:.1f} MB, {len(mapping)} ids mapped")

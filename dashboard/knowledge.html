@@ -52,6 +52,7 @@
   a.il:hover { color:var(--brass); }
   .doc .meta span { margin-right:14px; }
   .doc .more { color:var(--muted); font-size:12px; padding:4px 2px; }
+  img.ico.bg { width:56px; height:34px; object-fit:cover; border-radius:3px; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
   #menuBtn { display:none; }
   #navMask { display:none; }
@@ -314,15 +315,16 @@ function applyZh() {
 }
 // ---- 图标：游戏内图标（从 Melvor2.exe 提取，放在 knowledge/icons） ----
 function iconImg(shortId) {
-  const f = ICONS[shortId]; if (!f) return '';
-  return '<img class="ico" loading="lazy" src="' + ICON_BASE + encodeURIComponent(f) + '" alt="" onerror="this.remove()">';
+  const f = ICONS[shortId]; if (!f || shortId === '__bg') return '';
+  const bg = (ICONS.__bg || []).includes(f) ? ' bg' : '';
+  return '<img class="ico' + bg + '" loading="lazy" src="' + ICON_BASE + encodeURIComponent(f) + '" alt="" onerror="this.remove()">';
 }
 function applyIcons() {
   if (!Object.keys(ICONS).length) return;
   document.querySelectorAll('#doc td code, #doc li code').forEach(c => {
     if (c.dataset.ic || c.closest('pre')) return;
     const id = c.textContent.trim();
-    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id)) return;
+    if (!/^[A-Za-z0-9_]+:[A-Za-z0-9_]+$/.test(id) && !/^[A-Z][A-Za-z0-9_]+$/.test(id)) return;
     const h = iconImg(id.split(':').pop());
     if (h) { c.dataset.ic = '1'; c.insertAdjacentHTML('beforebegin', h); }
   });
