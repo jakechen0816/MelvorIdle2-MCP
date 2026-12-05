@@ -700,6 +700,11 @@
     .prog-bar { flex: 1 0 100%; min-width: 0; }
     footer { flex-direction: column; }
   }
+
+  /* 只读模式（nginx 对公网来源注入 window.M2_RO=1）：隐藏所有会改动游戏的按钮 */
+  html.ro #btnPause, html.ro #btnResume, html.ro #btnSkip, html.ro #btnCancel,
+  html.ro #btnClear, html.ro #btnDelCur, html.ro .t-del { display: none !important; }
+  .ro-badge { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:10px; font-size:12px; border:1px solid currentColor; opacity:.8; }
 </style>
 </head>
 <body>
@@ -1118,7 +1123,17 @@ function switchInspector(name) {
   document.querySelectorAll('.tab-pane').forEach(el => el.classList.toggle('active', el.id === 'pane-' + name));
 }
 
+// 只读模式：由 nginx 在公网来源的页面里注入 window.M2_RO=1；这里隐藏按钮并拒绝一切写请求（服务器端另有拦截）
+const READONLY = !!window.M2_RO;
+if (READONLY) {
+  document.documentElement.classList.add('ro');
+  window.addEventListener('DOMContentLoaded', () => {
+    const t = document.querySelector('h1, .brand, header .title');
+    if (t && !t.querySelector('.ro-badge')) t.insertAdjacentHTML('beforeend', '<span class="ro-badge">只读</span>');
+  });
+}
 async function fetchJson(path, opts) {
+  if (READONLY && opts && opts.method && opts.method.toUpperCase() !== 'GET') throw new Error('只读模式，不能操作');
   const r = await fetch(API_BASE + path, opts);
   return await r.json();
 }
