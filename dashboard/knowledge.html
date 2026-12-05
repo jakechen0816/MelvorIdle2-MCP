@@ -53,6 +53,7 @@
   .doc .meta span { margin-right:14px; }
   .doc .more { color:var(--muted); font-size:12px; padding:4px 2px; }
   img.ico.bg { width:56px; height:34px; object-fit:cover; border-radius:3px; }
+  br.lb { display:none; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
   #menuBtn { display:none; }
   #navMask { display:none; }
@@ -87,6 +88,8 @@
     td::before { content:attr(data-label); position:absolute; left:10px; top:5px; width:4.8em; color:var(--muted); font-size:12px; }
     td:first-child { background:var(--soft); font-weight:600; padding-left:10px; }
     td:first-child::before { display:none; }
+    br.lb { display:inline; }
+    .cm { display:none; }
     td.ll { padding-left:10px; }
     td.ll::before { position:static; display:block; width:auto; margin-bottom:1px; }
     td:empty { display:none; }
@@ -282,6 +285,36 @@ function tokenHtml0(tok, zhOn, withIcon) {
   const core = ic + esc(name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '');
   return esc(m[1] || '') + (iid ? '<a class="il" href="#item/' + esc(iid) + '">' + core + '</a>' : core) + esc(sfx) + esc(m[3] || '');
 }
+// 表格单元格里用逗号分隔的列表：手机卡片里每项单独一行（桌面端 br 不显示，逗号照常）
+function splitLists(root) {
+  root.querySelectorAll('td').forEach(td => {
+    if (td.matches(':first-child')) return;
+    const w = document.createTreeWalker(td, NodeFilter.SHOW_TEXT), nodes = [];
+    while (w.nextNode()) nodes.push(w.currentNode);
+    let depth = 0;
+    nodes.forEach(n => {
+      const par = n.parentElement;
+      if (par.closest('code, .cm, a.il, .zh')) return;
+      const t = n.nodeValue;
+      if (!/[,(\[)\]]/.test(t)) return;
+      const frag = document.createDocumentFragment(); let buf = '', any = false;
+      for (const ch of t) {
+        if (ch === '(' || ch === '[') depth++;
+        else if ((ch === ')' || ch === ']') && depth > 0) depth--;
+        if (ch === ',' && depth === 0) {
+          any = true;
+          if (buf) frag.appendChild(document.createTextNode(buf)); buf = '';
+          const cm = document.createElement('span'); cm.className = 'cm'; cm.textContent = ',';
+          frag.appendChild(cm);
+          const br = document.createElement('br'); br.className = 'lb'; frag.appendChild(br);
+        } else buf += (buf === '' && frag.lastChild && frag.lastChild.className === 'lb' && ch === ' ') ? '' : ch;
+      }
+      if (!any) return;
+      if (buf) frag.appendChild(document.createTextNode(buf));
+      n.replaceWith(frag);
+    });
+  });
+}
 function applyZh() {
   const root = $('doc');
   root.querySelectorAll('[data-orig]').forEach(n => { n.replaceWith(document.createTextNode(n.dataset.orig)); });
@@ -312,6 +345,7 @@ function applyZh() {
       if (changed) { const sp = document.createElement('span'); sp.dataset.orig = t; sp.innerHTML = out; n.replaceWith(sp); }
     });
   });
+  splitLists(root);
 }
 // ---- 图标：游戏内图标（从 Melvor2.exe 提取，放在 knowledge/icons） ----
 function iconImg(shortId) {
@@ -383,7 +417,7 @@ function relTable(rows, kind) {
     let qp = r.q != null ? esc(r.q) : '';
     if (r.p != null && r.p < 1) qp += (qp ? ' · ' : '') + (r.p * 100).toFixed(r.p < 0.1 ? 2 : 1).replace(/\.?0+$/, '') + '%';
     if (r.w != null) qp += (qp ? ' · ' : '') + '权重 ' + esc(r.w);
-    const last = kind === 'src' ? (r.need || []).map(([i, q]) => itemLink(i, q)).join('，') : (r.to || []).map(i => itemLink(i)).join('，');
+    const last = kind === 'src' ? (r.need || []).map(([i, q]) => itemLink(i, q)).join(', ') : (r.to || []).map(i => itemLink(i)).join(', ');
     return '<tr><td>' + objName(r.n) + '</td><td>' + sk + '</td><td>' + qp + '</td><td>' + last + '</td></tr>';
   }).join('');
   return '<div class="twrap"><table><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
@@ -411,6 +445,7 @@ function openItem(short, push) {
   };
   h += sec('获取方式', it.src || [], 'src') + sec('用途', it.use || [], 'use');
   $('doc').innerHTML = h;
+  splitLists($('doc'));
   window.scrollTo(0, 0);
 }
 function route() {
