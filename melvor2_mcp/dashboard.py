@@ -248,9 +248,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         pass
 
-    def _send(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8") -> None:
+    def _send(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8", cors: bool = False) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if cors:  # read-only public data; lets the in-game page (127.0.0.1:17817) read the icon map
+            self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -269,7 +271,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if path == "/kb/list":
                 self._send_json({"docs": _kb_docs()})
             elif path == "/kb/iconmap":
-                self._send_json(_kb_icon_map())
+                self._send(200, json.dumps(_kb_icon_map(), ensure_ascii=False).encode("utf-8"), cors=True)
             elif path.startswith("/kb/icons/"):
                 name = path[len("/kb/icons/"):]
                 f = KNOWLEDGE_DIR / "icons" / name
