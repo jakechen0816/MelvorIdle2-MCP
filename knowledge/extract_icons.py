@@ -98,6 +98,27 @@ def main() -> int:
             short = it["id"].split(":")[-1]
             if short in mapping and it.get("name"):
                 mapping.setdefault("~" + it["name"], mapping[short])
+    # Stand-ins for objects whose own artwork is a placeholder in the game: dungeons -> boss sprite,
+    # areas -> first enemy sprite, spells / imbuements -> their element rune.
+    fb: set[str] = set()
+    for t in ("CombatArea", "Dungeon"):
+        for obj in data["Objects"].get(t, []):
+            oid = obj.get("Id")
+            if oid in mapping:
+                continue
+            refs = [r.split(":")[-1] for r in re.findall(r"MelvorBase:\w+", json.dumps(obj.get("Enemies") or []))]
+            refs = [r for r in refs if r in mapping]
+            if refs:
+                mapping[oid] = mapping[refs[-1] if t == "Dungeon" else refs[0]]
+                fb.add(oid)
+    for t in ("MagicSpell", "Imbuement"):
+        for obj in data["Objects"].get(t, []):
+            oid = obj.get("Id")
+            el = str(obj.get("Element") or "").split(":")[-1]
+            if oid not in mapping and (el + "Rune") in mapping:
+                mapping[oid] = mapping[el + "Rune"]
+                fb.add(oid)
+    print(f"{len(fb)} stand-in icons")
     # wide cover backgrounds (combat areas / dungeons): the viewer renders these as thumbnails
     mapping["__bg"] = sorted({mapping[i] for i in bg_ids if i in mapping})
     (HERE / "data" / "icon_map.json").write_text(json.dumps(mapping, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
