@@ -1418,6 +1418,19 @@ function renderPlan() {
   listEl.innerHTML = rows.length ? rows.join('') : '<div class="empty-box">当前筛选条件下无步骤。</div>';
 }
 
+let bankBusy = false, animalsBusy = false;
+async function refreshBankBg() {
+  if (bankBusy) return; bankBusy = true;
+  try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; renderPlan(); }
+  catch { /* 无仓库数据时不显示进度 */ }
+  finally { bankBusy = false; }
+}
+async function refreshAnimalsBg() {
+  if (animalsBusy) return; animalsBusy = true;
+  try { const m = await fetchJson('/mastery?skill=Hunting'); const o = {}; ((m.skills && m.skills.Hunting && m.skills.Hunting.animals) || []).forEach(a => { o[a.id] = a; }); lastAnimals = o; renderPlan(); }
+  catch { /* 读不到就不显示 */ }
+  finally { animalsBusy = false; }
+}
 async function refreshAll() {
   const srcBadge = document.getElementById('sourceBadge');
   try {
@@ -1438,14 +1451,10 @@ async function refreshAll() {
     lastState = state;
     try { lastHealth = await fetchJson('/health'); } catch { lastHealth = null; }
     if (liveConnected) {
-      // 读仓库要切到游戏主线程，开销最大：只在计划里有数量类步骤时才请求，其余时候不请求；
-      // 请求频率与所选轮询间隔（1/2/5 秒）一致。
-      if (planNeedsBank(plan)) {
-        try { const b = await fetchJson('/bank'); const m = {}; (b.items || []).forEach(it => { m[it.item] = it.quantity; }); lastBank = m; } catch { /* 无仓库数据时不显示进度 */ }
-      } else { lastBank = {}; }
-      if (planNeedsAnimals(plan)) {
-        try { const m = await fetchJson('/mastery?skill=Hunting'); const o = {}; ((m.skills && m.skills.Hunting && m.skills.Hunting.animals) || []).forEach(a => { o[a.id] = a; }); lastAnimals = o; } catch { /* 读不到就不显示 */ }
-      } else { lastAnimals = {}; }
+      // 读仓库要切到游戏主线程，一次可能要约 1 秒：放到后台刷新，不拖慢状态/计划这条主刷新（否则 1 秒档实际约 2 秒）。
+      // 只在计划里有数量类步骤时才请求；刷新完成后单独重绘计划。
+      if (planNeedsBank(plan)) refreshBankBg(); else lastBank = {};
+      if (planNeedsAnimals(plan)) refreshAnimalsBg(); else lastAnimals = {};
     } else { lastBank = {}; lastAnimals = {}; }
   } catch (e) {
     liveConnected = false;
@@ -1468,10 +1477,12 @@ function setPollInterval(v) {
   try { localStorage.setItem('m2_poll_sec', String(n)); } catch (e) { /* 忽略 */ }
 }
 async function pollLoop() {
+  const t0 = Date.now();
   try {
     if (document.getElementById('autoRefresh').checked) await refreshAll();
   } finally {
-    setTimeout(pollLoop, pollSec * 1000);
+    // 从本次开始算起的间隔：刷新本身耗时算在间隔里；上一次没结束就不会排下一次，不会堆叠
+    setTimeout(pollLoop, Math.max(50, pollSec * 1000 - (Date.now() - t0)));
   }
 }
 refreshAll().then(() => setTimeout(pollLoop, pollSec * 1000));
