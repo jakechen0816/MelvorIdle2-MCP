@@ -53,6 +53,7 @@
   .doc .meta span { margin-right:14px; }
   .doc .more { color:var(--muted); font-size:12px; padding:4px 2px; }
   img.ico.bg { width:56px; height:34px; object-fit:cover; border-radius:3px; }
+  .qty { color:var(--brass); font-weight:600; white-space:nowrap; }
   br.lb { display:none; }
   .empty { color:var(--muted); padding:30px 0; text-align:center; }
   #menuBtn { display:none; }
@@ -270,6 +271,8 @@ function tokenHtml(tok, zhOn, withIcon) {
   }
   return tokenHtml0(tok, zhOn, withIcon);
 }
+// 数量写在名称后面（"2× " -> " ×2"），这样图标和名称上下对齐
+function qtyTail(q) { const n = q && q.match(/\d+/); return n ? '<span class="qty"> ×' + n[0] + '</span>' : ''; }
 function tokenHtml0(tok, zhOn, withIcon) {
   const m = tok.match(/^(\s*\d+[×x]\s*)?(.+?)(\s*\([\d.]+%\))?\s*$/);
   if (!m) return null;
@@ -277,13 +280,13 @@ function tokenHtml0(tok, zhOn, withIcon) {
   const ms = name.match(/^(.*?)(\s+[+-]\d[\d.]*%?)$/);
   if (ms) { name = ms[1]; sfx = ms[2]; }
   const mod = zhOn ? modZh(name) : null;
-  if (mod) return esc(m[1] || '') + esc(name) + '<span class="zh">（' + esc(mod) + '）</span>' + esc(sfx) + esc(m[3] || '');
+  if (mod) return esc(name) + '<span class="zh">（' + esc(mod) + '）</span>' + qtyTail(m[1]) + esc(sfx) + esc(m[3] || '');
   const z = zhOn ? zhOf(name) : null;
   const ic = withIcon ? nameIcon(name) : '';
   const iid = ITEMDB.names[name.toLowerCase()];
   if (!z && !ic && !iid) return null;
   const core = ic + esc(name) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '');
-  return esc(m[1] || '') + (iid ? '<a class="il" href="#item/' + esc(iid) + '">' + core + '</a>' : core) + esc(sfx) + esc(m[3] || '');
+  return (iid ? '<a class="il" href="#item/' + esc(iid) + '">' + core + '</a>' : core) + qtyTail(m[1]) + esc(sfx) + esc(m[3] || '');
 }
 // 表格单元格里用逗号分隔的列表：手机卡片里每项单独一行（桌面端 br 不显示，逗号照常）
 function splitLists(root) {
@@ -406,7 +409,7 @@ function itemLink(s, qty) {
   const it = ITEMDB.items[s];
   const nm = it ? it.name : s, z = zhOf(nm) || (it && it.zh);
   const inner = iconImg(s) + esc(nm) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : '');
-  return (qty != null ? esc(qty) + '× ' : '') + (it ? '<a class="il" href="#item/' + esc(s) + '">' + inner + '</a>' : inner);
+  return (it ? '<a class="il" href="#item/' + esc(s) + '">' + inner + '</a>' : inner) + (qty != null ? '<span class="qty"> ×' + esc(qty) + '</span>' : '');
 }
 function objName(n) { const z = zhOf(n); return esc(n) + (z ? '<span class="zh">（' + esc(z) + '）</span>' : ''); }
 function relTable(rows, kind) {
