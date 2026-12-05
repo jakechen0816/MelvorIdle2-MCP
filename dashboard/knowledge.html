@@ -105,9 +105,9 @@
 </head>
 <body>
 <header>
+  <button id="backBtn" type="button" onclick="goBack()" aria-label="后退" style="display:none">← 后退</button>
   <button id="menuBtn" type="button" onclick="document.body.classList.toggle('navopen')" aria-label="目录">☰ 目录</button>
   <h1>Melvor Idle 2 · 知识库</h1>
-  <a href="/" id="backLink">← 返回调度面板</a>
   <span class="grow"></span>
   <form class="sbox" onsubmit="return globalSearch(event)">
     <input type="text" id="gq" placeholder="搜索物品 / 任务 / 商店 / 敌人（中英文均可）" autocomplete="off">
@@ -247,7 +247,8 @@ async function openDoc(id, push = true) {
   applyIcons();
   applyZh();
   $('bar').style.display = 'flex'; $('fq').value = ''; $('fcnt').textContent = '';
-  if (push) history.replaceState(null, '', '#' + id);
+  if (push && location.hash !== '#' + id) { saveScroll(); history.pushState({}, '', '#' + id); }
+  syncBack();
   window.scrollTo(0, 0);
 }
 // ---- 中文名：把英文名称 / ID 后面补上（中文） ----
@@ -451,13 +452,22 @@ function openItem(short, push) {
   splitLists($('doc'));
   window.scrollTo(0, 0);
 }
-function route() {
+function saveScroll() { try { history.replaceState({ sy: window.scrollY }, ''); } catch (e) { /* ignore */ } }
+function syncBack() { const b = $('backBtn'); if (b) b.style.display = history.length > 1 ? '' : 'none'; }
+function goBack() { if (history.length > 1) history.back(); }
+document.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('a.il'); if (a) saveScroll(); }, true);
+async function route() {
   const h = decodeURIComponent((location.hash || '').slice(1));
+  const sy = (history.state && history.state.sy) || 0;
   const m = h.match(/^item\/(.+)$/);
-  if (m) return openItem(m[1]);
-  if (DOCS.some(d => d.id === h) && h !== CUR) return openDoc(h, false);
+  if (m) openItem(m[1]);
+  else if (DOCS.some(d => d.id === h) && h !== CUR) await openDoc(h, false);
+  else return;
+  syncBack();
+  window.scrollTo(0, sy);
 }
 window.addEventListener('hashchange', route);
+window.addEventListener('popstate', syncBack);
 
 // ---- 全局搜索 ----
 const COL_ZH = { id: 'ID', name: '英文名', name_zh: '中文名', sells_for: '售价', capabilities: '能力', equip_type: '装备类型', equip_reqs: '装备需求', toolbelt_slot: '工具带槽位', category: '分类', prereq_quests: '前置任务', rewards: '奖励', step_count: '步骤数', price: '价格', requirements: '需求', level: '等级', hp: '生命', max_hit: '最大伤害', drops: '掉落' };
