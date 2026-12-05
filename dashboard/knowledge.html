@@ -86,6 +86,8 @@
     td::before { content:attr(data-label); position:absolute; left:10px; top:5px; width:4.8em; color:var(--muted); font-size:12px; }
     td:first-child { background:var(--soft); font-weight:600; padding-left:10px; }
     td:first-child::before { display:none; }
+    td.ll { padding-left:10px; }
+    td.ll::before { position:static; display:block; width:auto; margin-bottom:1px; }
     td:empty { display:none; }
     .doc code { overflow-wrap:break-word; font-size:12px; }
     .doc pre code { word-break:normal; }
@@ -256,6 +258,15 @@ function modZh(name) {
   return ((pre != null ? pre : (zhOf(m[1]) || m[1])) + ' ' + MOD_ZH[m[2]]).trim();
 }
 function tokenHtml(tok, zhOn, withIcon) {
+  // 掉落表写法：50%:[A, B, C] —— 去掉首尾的 "50%:[" 与 "]" 再处理，处理完补回
+  const pm = tok.match(/^(\s*[\d.]+%:\s*\[)?(.*?)(\])?\s*$/);
+  if (pm && (pm[1] || pm[3])) {
+    const h = tokenHtml0(pm[2], zhOn, withIcon);
+    return h == null ? null : esc(pm[1] || '') + h + esc(pm[3] || '');
+  }
+  return tokenHtml0(tok, zhOn, withIcon);
+}
+function tokenHtml0(tok, zhOn, withIcon) {
   const m = tok.match(/^(\s*\d+[×x]\s*)?(.+?)(\s*\([\d.]+%\))?\s*$/);
   if (!m) return null;
   let name = m[2].trim(), sfx = '';
@@ -461,7 +472,7 @@ async function globalSearch(ev) {
     root.querySelectorAll('table').forEach(t=>{
       if(t.dataset.lb) return; t.dataset.lb='1';
       const hs=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());
-      t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.setAttribute('data-label',hs[i]||'')));
+      t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{ td.setAttribute('data-label',hs[i]||''); if((hs[i]||'').length>8) td.classList.add('ll'); }));
     });
   }
   const m=document.querySelector('main')||document.body;
