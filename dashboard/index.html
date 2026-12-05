@@ -922,7 +922,14 @@ fetch(KB_ORIGIN + '/kb/iconmap').then(r => r.ok ? r.json() : null).then(m => {
 function ico(id) {
   const k = String(id).split(':').pop();
   const f = (ICON_MAP_FULL && ICON_MAP_FULL[k]) || ITEM_ICONS[k];
-  return f ? `<img class="ico" loading="lazy" src="${KB_ORIGIN}/kb/icons/${encodeURIComponent(f)}" alt="" onerror="this.remove()">` : '';
+  return f ? `<img class="ico" decoding="sync" src="${KB_ORIGIN}/kb/icons/${encodeURIComponent(f)}" alt="" onerror="this.remove()">` : '';
+}
+// 只在内容变化时才写入 DOM：每次轮询重写 innerHTML 会让图标 <img> 被销毁重建，手机上就会一闪一闪
+function setHtml(el, html) {
+  if (!el) return;
+  if (el._lastHtml === html) return;
+  el._lastHtml = html;
+  el.innerHTML = html;
 }
 function tr(s) { return (s != null && ZH[s]) || s; }
 function zidI(s) { return ico(s) + esc(zid(s)); } // 带图标的中文名（HTML）
@@ -1259,7 +1266,7 @@ function renderState() {
     }
     return `<tr class="${isAct ? 'is-active' : ''}"><td>${esc(tr(name))}</td><td class="sk-lvl">${lvl}</td><td style="text-align:right;white-space:nowrap">${rankCell}</td></tr>`;
   }).join('');
-  document.getElementById('skillsBody').innerHTML = rowsHtml || '<tr><td colspan="3" class="muted">无技能数据</td></tr>';
+  setHtml(document.getElementById('skillsBody'), rowsHtml || '<tr><td colspan="3" class="muted">无技能数据</td></tr>');
   document.getElementById('stMastery').textContent = `专精段位 ≥ 2：${r2Plus} / ${entries.length || 25} 项技能`;
 
   // Quests pane
@@ -1281,7 +1288,7 @@ function renderState() {
   }
   qHtml += `<div class="q-group-title">累计归档</div>`;
   qHtml += `<div class="q-row"><span class="q-id">已领奖任务总数</span><span class="q-st num">${qDone} / 37</span></div>`;
-  qBox.innerHTML = qHtml;
+  setHtml(qBox, qHtml);
 }
 
 function renderPlan() {
@@ -1299,7 +1306,7 @@ function renderPlan() {
     document.getElementById('cntUp').textContent = '0';
     document.getElementById('cntDone').textContent = '0';
     activeBox.style.display = 'none';
-    listEl.innerHTML = '<div class="empty-box">当前无待执行或历史步骤。</div>';
+    setHtml(listEl, '<div class="empty-box">当前无待执行或历史步骤。</div>');
     return;
   }
 
@@ -1354,8 +1361,8 @@ function renderPlan() {
     document.getElementById('curLabel').textContent = s.label || trOp(s.op);
     const pStr = fmtParams(s.op, s.params, true);
     const uStr = fmtUntil(s.until, s.until_mode, true).join(' · ');
-    document.getElementById('curConds').innerHTML = `${esc(trOp(s.op))}${pStr ? '（' + pStr + '）' : ''}  →  ${uStr}`;
-    document.getElementById('curProgress').innerHTML = progressHtml(pState.plan, curIdx, s, prog, false);
+    setHtml(document.getElementById('curConds'), `${esc(trOp(s.op))}${pStr ? '（' + pStr + '）' : ''}  →  ${uStr}`);
+    setHtml(document.getElementById('curProgress'), progressHtml(pState.plan, curIdx, s, prog, false));
     document.getElementById('curElapsed').textContent = fmtDur(prog.elapsed_seconds || 0);
     document.getElementById('curActions').textContent = prog.action_count ?? 0;
     document.getElementById('curKills').textContent = prog.kill_count ?? 0;
@@ -1415,7 +1422,7 @@ function renderPlan() {
   document.getElementById('cntAll').textContent = String(cntUp + cntDone);
   document.getElementById('cntUp').textContent = String(cntUp);
   document.getElementById('cntDone').textContent = String(cntDone);
-  listEl.innerHTML = rows.length ? rows.join('') : '<div class="empty-box">当前筛选条件下无步骤。</div>';
+  setHtml(listEl, rows.length ? rows.join('') : '<div class="empty-box">当前筛选条件下无步骤。</div>');
 }
 
 let bankBusy = false, animalsBusy = false;
@@ -1442,10 +1449,10 @@ async function refreshAll() {
     liveConnected = !!ping.ok && !ping.offline_fallback;
     if (liveConnected) {
       srcBadge.className = 'status-tag live';
-      srcBadge.innerHTML = `<span class="led"></span>实时桥接 v${esc(ping.version || '2.2')}${ping.game_found ? '' : ' (主菜单)'}`;
+      setHtml(srcBadge, `<span class="led"></span>实时桥接 v${esc(ping.version || '2.2')}${ping.game_found ? '' : ' (主菜单)'}`);
     } else {
       srcBadge.className = 'status-tag warn';
-      srcBadge.innerHTML = '<span class="led"></span>离线存档模式';
+      setHtml(srcBadge, '<span class="led"></span>离线存档模式');
     }
     lastPlan = plan;
     lastState = state;
@@ -1459,7 +1466,7 @@ async function refreshAll() {
   } catch (e) {
     liveConnected = false;
     srcBadge.className = 'status-tag err';
-    srcBadge.innerHTML = '<span class="led"></span>未连接桥接';
+    setHtml(srcBadge, '<span class="led"></span>未连接桥接');
   }
   renderHealth();
   renderState();
