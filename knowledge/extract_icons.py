@@ -160,6 +160,13 @@ def main() -> int:
         pre = re.sub(r"(Pet)?Task\d*$", "", o.get("Id", ""))
         return mapping.get(pre) or (skill_alias[pre] if pre in skill_alias and (out_dir / skill_alias[pre]).is_file() else None)
     borrow("MasteryGuildTask", task_skill_icon)
+    # hunting locations ship no artwork (their Icon path is not in the game files) -> the first animal that lives there
+    by_loc: dict[str, str] = {}
+    for a in data["Objects"].get("HuntingAnimal", []):
+        loc = str(a.get("Location") or "").split(":")[-1]
+        if loc and loc not in by_loc and a.get("Id") in mapping:
+            by_loc[loc] = mapping[a["Id"]]
+    borrow("HuntingLocation", lambda o: by_loc.get(o.get("Id", "")))
     # agility obstacles and astrology nodes -> their skill
     borrow("AgilityObstacle", lambda o: mapping.get("Agility"))
     borrow("AstrologyNode", lambda o: comp_entity(o.get("Bonuses")) or mapping.get("Astrology"))

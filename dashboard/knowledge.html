@@ -518,11 +518,12 @@ async function globalSearch(ev) {
 
 // mobile card tables: copy header text onto each cell as data-label
 (function(){
+  function lw(s){ let w=0; for(const c of s) w+=c.charCodeAt(0)>0x2e80?1:0.55; return w; }  // 标签宽度（em）：中日韩字符 1，其余约 0.55
   function label(root){
     root.querySelectorAll('table').forEach(t=>{
       if(t.dataset.lb) return; t.dataset.lb='1';
       const hs=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());
-      t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{ td.setAttribute('data-label',hs[i]||''); if((hs[i]||'').length>8) td.classList.add('ll'); }));
+      t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{ td.setAttribute('data-label',hs[i]||''); if(lw(hs[i]||'')>4.6) td.classList.add('ll'); }));
     });
   }
   const m=document.querySelector('main')||document.body;
