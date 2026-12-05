@@ -924,12 +924,31 @@ function ico(id) {
   const f = (ICON_MAP_FULL && ICON_MAP_FULL[k]) || ITEM_ICONS[k];
   return f ? `<img class="ico" decoding="sync" src="${KB_ORIGIN}/kb/icons/${encodeURIComponent(f)}" alt="" onerror="this.remove()">` : '';
 }
-// 只在内容变化时才写入 DOM：每次轮询重写 innerHTML 会让图标 <img> 被销毁重建，手机上就会一闪一闪
+// 只更新变化的部分：整段重写 innerHTML 会让图标 <img> 被销毁重建（手机上一闪一闪；
+// 计划进度里的"已用时"每秒都在变，等于每秒重建一次）。这里把新 HTML 解析出来，和现有节点逐个比对，
+// 只改文字/属性，图标节点（src 没变）原样保留。
+function morphChildren(dst, src) {
+  const d = dst.childNodes, s = src.childNodes;
+  for (let i = 0; i < s.length; i++) {
+    const sn = s[i], dn = d[i];
+    if (!dn) { dst.appendChild(sn.cloneNode(true)); continue; }
+    if (sn.nodeType !== dn.nodeType || sn.nodeName !== dn.nodeName) { dst.replaceChild(sn.cloneNode(true), dn); continue; }
+    if (sn.nodeType === 3) { if (dn.nodeValue !== sn.nodeValue) dn.nodeValue = sn.nodeValue; continue; }
+    if (sn.nodeType !== 1) continue;
+    for (const a of Array.from(dn.attributes)) if (!sn.hasAttribute(a.name)) dn.removeAttribute(a.name);
+    for (const a of Array.from(sn.attributes)) if (dn.getAttribute(a.name) !== a.value) dn.setAttribute(a.name, a.value);
+    if (sn.nodeName !== 'IMG') morphChildren(dn, sn);
+  }
+  while (d.length > s.length) dst.removeChild(dst.lastChild);
+}
 function setHtml(el, html) {
   if (!el) return;
   if (el._lastHtml === html) return;
   el._lastHtml = html;
-  el.innerHTML = html;
+  if (!el.firstChild) { el.innerHTML = html; return; }
+  const tmp = document.createElement(el.tagName);
+  tmp.innerHTML = html;
+  morphChildren(el, tmp);
 }
 function tr(s) { return (s != null && ZH[s]) || s; }
 function zidI(s) { return ico(s) + esc(zid(s)); } // 带图标的中文名（HTML）
