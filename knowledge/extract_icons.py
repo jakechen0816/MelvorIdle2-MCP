@@ -118,6 +118,52 @@ def main() -> int:
             if oid not in mapping and (el + "Rune") in mapping:
                 mapping[oid] = mapping[el + "Rune"]
                 fb.add(oid)
+    # More stand-ins for objects the game ships without artwork: borrow the icon of the thing they are about.
+    def refs(node) -> list[str]:
+        """Short ids of every MelvorBase:<Id> mentioned in `node`, in document order."""
+        return [r.split(":")[-1] for r in re.findall(r"MelvorBase:\w+", json.dumps(node, ensure_ascii=False))]
+
+    def first_icon(node) -> str | None:
+        for r in refs(node):
+            if r in mapping and r != "__bg":
+                return mapping[r]
+        return None
+
+    def comp_entity(node) -> str | None:
+        """The skill a modifier / goal belongs to (LocalContext.Component.Entity or Goal.Data.Component.Entity)."""
+        for r in re.findall(r'"Entity":\s*"MelvorBase:(\w+)"', json.dumps(node, ensure_ascii=False)):
+            if r in mapping:
+                return mapping[r]
+        return None
+
+    def borrow(otype: str, pick) -> None:
+        for obj in data["Objects"].get(otype, []):
+            oid = obj.get("Id")
+            if not oid or oid in mapping:
+                continue
+            ic = pick(obj)
+            if ic:
+                mapping[oid] = ic
+                fb.add(oid)
+
+    # fishing spots -> the first fish they give
+    borrow("FishingRecipe", lambda o: first_icon(o.get("RandomProducts")))
+    # shop purchases -> the item they give, else the skill they affect
+    borrow("ShopPurchase", lambda o: first_icon((o.get("Provides") or {}).get("Items")) or comp_entity(o.get("Provides")))
+    # equipment set bonuses -> first piece of the set
+    borrow("EquipmentSetBonus", lambda o: first_icon(o.get("Items")))
+    # mastery guild tasks -> the recipe they ask for, else the skill
+    borrow("MasteryGuildTask", lambda o: first_icon(((o.get("Goal") or {}).get("Data") or {}).get("Recipe")) or comp_entity(o.get("Goal")))
+    # tasks whose goal names no recipe/skill: the skill is the id prefix (WoodcuttingTask12 -> Woodcutting)
+    skill_alias = {"Defence": "Defence_64.webp", "Attack": "Attack.webp", "Hitpoints": "Hitpoints.webp"}
+    def task_skill_icon(o) -> str | None:
+        pre = re.sub(r"(Pet)?Task\d*$", "", o.get("Id", ""))
+        return mapping.get(pre) or (skill_alias[pre] if pre in skill_alias and (out_dir / skill_alias[pre]).is_file() else None)
+    borrow("MasteryGuildTask", task_skill_icon)
+    # agility obstacles and astrology nodes -> their skill
+    borrow("AgilityObstacle", lambda o: mapping.get("Agility"))
+    borrow("AstrologyNode", lambda o: comp_entity(o.get("Bonuses")) or mapping.get("Astrology"))
+    borrow("AstrologyStarNode", lambda o: comp_entity(o.get("Bonuses")) or mapping.get("Astrology"))
     print(f"{len(fb)} stand-in icons")
     # wide cover backgrounds (combat areas / dungeons): the viewer renders these as thumbnails
     mapping["__bg"] = sorted({mapping[i] for i in bg_ids if i in mapping})
